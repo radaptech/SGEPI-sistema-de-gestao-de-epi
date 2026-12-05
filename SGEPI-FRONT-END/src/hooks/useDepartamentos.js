@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, useCallback } from "react";
 import { api } from "../services/api";
+import { listar } from "../services/listas";
 
 /**
  * Ajustado para bater com: 
@@ -35,17 +36,12 @@ const carregarDados = useCallback(async () => {
 
     try {
       const [respDep, respFun] = await Promise.all([
-        api.get("/departamentos"),
-        api.get("/funcoes"),
+        listar("/departamentos"),
+        listar("/funcoes"),
       ]);
 
-      // Acessando a chave correta baseada no seu JSON
-      // Se vier do Axios, os dados estão em respDep.data.departamentos
-      const listaDep = respDep.data?.departamentos || respDep.departamentos || [];
-      const listaFun = respFun.data?.funcoes || respFun.funcoes || [];
-
-      setDepartamentos(listaDep.map(normalizarDepartamento));
-      setFuncoes(listaFun.map(normalizarFuncao));
+      setDepartamentos(respDep.map(normalizarDepartamento));
+      setFuncoes(respFun.map(normalizarFuncao));
       
     } catch (erro) {
       console.error("Erro ao carregar dados:", erro);

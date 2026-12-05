@@ -53,9 +53,9 @@ function ModalEntrada({ onClose, onSalvar }) {
         const [resFornecedores, resEpis, resEntradas, resUnidades] = await Promise.all([
           listarFornecedores(),
           listarEpis(),
-          // ponytail: últimas 1000 linhas de entrada bastam para saber o que já veio de cada fornecedor;
-          // se pesar, trocar por uma rota que devolva só os pares (fornecedor, epi) distintos.
-          listar("/entradas?quantidade=1000"),
+          // ponytail: as últimas 100 entradas (uma página) bastam para saber o que já veio de cada fornecedor;
+          // se faltar, trocar por uma rota que devolva só os pares (fornecedor, epi) distintos.
+          listar("/entradas?quantidade=100", { todas: false }),
           api.get("/unidades"),
         ]);
         if (!ativo) return;

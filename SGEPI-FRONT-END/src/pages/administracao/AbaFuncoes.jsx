@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { toast } from "react-toastify";
 import { Briefcase, Building2, SearchX, ShieldCheck } from "lucide-react";
 import { api } from "../../services/api";
+import { listar } from "../../services/listas";
 import ImportarPlanilha from "../../components/ImportarPlanilha";
 import ModalKitFuncao from "../../components/modals/ModalKitFuncao";
 import Selecao from "../../components/Selecao";
@@ -25,9 +26,9 @@ export default function AbaFuncoes() {
 
   const carregar = async () => {
     try {
-      const [respFuncoes, respDepartamentos] = await Promise.all([api.get("/funcoes"), api.get("/departamentos")]);
-      setFuncoes(respFuncoes?.funcoes || []);
-      setDepartamentos(respDepartamentos?.departamentos || []);
+      const [respFuncoes, respDepartamentos] = await Promise.all([listar("/funcoes"), listar("/departamentos")]);
+      setFuncoes(respFuncoes);
+      setDepartamentos(respDepartamentos);
     } catch {
       // o api.js já mostrou o erro
     }

@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from "react";
 import { toast } from "react-toastify";
 import { PenLine, Trash2, ExternalLink, AlertTriangle, AlertCircle, PackageSearch, Shield } from "lucide-react";
 import { api } from "../../services/api";
+import { listar } from "../../services/listas";
 import ModalNovoEpi from "../../components/modals/ModalNovoEpi";
 import { AcoesLinha, CabecalhoLista, EstadoLista } from "../../components/Cadastro";
 import Paginacao, { usePaginacao, PAGINACAO_SOLTA } from "../../components/Paginacao";
@@ -57,9 +58,9 @@ export default function AbaEpis() {
   const carregar = async () => {
     try {
       setCarregando(true);
-      const resposta = await api.get("/epis");
+      const epis = await listar("/epis");
       setEpis(
-        (resposta.epis ?? []).map((epi) => ({
+        epis.map((epi) => ({
           ...epi,
           data_validadeCa: epi.validade_ca, // nome que o ModalNovoEpi lê na edição
           tamanhos: epi.tamanhos ?? [],

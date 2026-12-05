@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { toast } from "react-toastify";
 import { Building2 } from "lucide-react";
 import { api } from "../../services/api";
+import { listar } from "../../services/listas";
 import ImportarPlanilha from "../../components/ImportarPlanilha";
 import Campo, { inputClass } from "../../components/Campo";
 import { CartaoFormulario, BotoesFormulario, AcoesLinha } from "../../components/Cadastro";
@@ -18,8 +19,7 @@ export default function AbaDepartamentos() {
 
   const carregar = async () => {
     try {
-      const resposta = await api.get("/departamentos");
-      setDepartamentos(resposta?.departamentos || []);
+      setDepartamentos(await listar("/departamentos"));
     } catch {
       // o api.js já mostrou o erro
     }
