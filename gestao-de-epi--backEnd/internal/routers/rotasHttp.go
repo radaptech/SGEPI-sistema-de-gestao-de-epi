@@ -64,7 +64,7 @@ func NewContainer(db *pgxpool.Pool) *Container {
 	unidadeService := service.NewUnidadeService(repoUnidade)
 	funcaoService := service.NewFuncaoService(repoFuncao)
 	FornecedorService := service.NewFornecedorService(repoFornecedor)
-	funcionarioService := service.NewFuncionarioService(repoFuncionario, repoEntrega, repoEpi, db)
+	funcionarioService := service.NewFuncionarioService(repoFuncionario, db)
 	tamanhoService := service.NewTamanhoService(repoTamanho)
 	TipoProtecaoService := service.NewProtecaoService(repoTipoProtecao)
 	epiService := service.NewEpiService(repoEpi, db)
@@ -200,7 +200,6 @@ func ConfigurarRotas(r *gin.Engine, c *Container, db *pgxpool.Pool) {
 		//funcionario
 		api.GET("/funcionarios", c.Funcionario.ListarFuncionarios())
 		api.GET("/funcionario/:matricula", c.Funcionario.ListarFuncionarioPorMatricula())
-		api.GET("/funcionarios-dashbord", c.Funcionario.BuscaFuncionarioDashbord())
 		api.GET("/funcionario-estoque", c.Funcionario.FuncionarioCompleto())
 
 		//tamanhos disponiveis para vincular a um epi
@@ -219,7 +218,6 @@ func ConfigurarRotas(r *gin.Engine, c *Container, db *pgxpool.Pool) {
 
 		//entradas
 		api.GET("/entradas", c.Entrada.ListarEntradas())
-		api.GET("/entradas-dashbord", c.Entrada.BuscaEntradaDashbord())
 		api.GET("/entradas-estoque", c.Entrada.BuscaEntradaEstoque())
 
 		//fornecedores
@@ -228,10 +226,10 @@ func ConfigurarRotas(r *gin.Engine, c *Container, db *pgxpool.Pool) {
 		//entregas
 		api.GET("/entregas", c.Entrega.ListarEntregas())
 		api.POST("/cadastro-entregas", c.Entrega.Adicionar())
-		api.GET("/entregas-dashbord", c.Entrega.BuscarEntregaDashbord())
-		api.GET("/entrega-itens-dashbord", c.Entrega.BuscarEntregaItenDashbord())
 		api.GET("/trocas-pendentes", c.Entrega.ListarTrocasPendentes())
 		api.GET("/faltas-kit", c.Entrega.ListarFaltasKit())
+		api.GET("/dashboard-resumo", c.Entrega.DashboardResumo())
+		api.GET("/dashboard-indicadores", c.Entrega.DashboardIndicadores())
 
 		//devolucao
 		api.POST("/cadastro-devolucao", c.Devolucao.Adicionar())

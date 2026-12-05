@@ -2,7 +2,6 @@ package repository
 
 import (
 	"context"
-	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/davi-fernandesx/sistema-de-gestao-de-epi/internal/helper"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -101,27 +100,6 @@ func (f *FuncionarioRepository) AtualizarFuncionarioCpf(ctx context.Context, arg
 	}
 
 	return linhasAfetadas, nil
-}
-
-func (f *FuncionarioRepository) BuscarFuncionarioDashbord(ctx context.Context, tenant, unidade int32) ([]BuscaFuncionarioDashbordRow, error) {
-
-	funcionarios, err := f.q.BuscaFuncionarioDashbord(ctx, BuscaFuncionarioDashbordParams{TenantID: tenant, IDUnidade: pgtype.Int4{Int32: unidade, Valid: unidade > 0}})
-	if err != nil {
-		return []BuscaFuncionarioDashbordRow{}, helper.TraduzErroPostgres(err)
-	}
-
-	return funcionarios, nil
-}
-
-func (f *FuncionarioRepository) BuscaFuncionarioCompleto(ctx context.Context, tenant, unidade int32) ([]BuscaFuncionarioCompletoRow, error) {
-
-	funcionarios, err := f.q.BuscaFuncionarioCompleto(ctx, BuscaFuncionarioCompletoParams{TenantID: tenant, IDUnidade: pgtype.Int4{Int32: unidade, Valid: unidade > 0}})
-	if err != nil {
-
-		return []BuscaFuncionarioCompletoRow{}, helper.TraduzErroPostgres(err)
-	}
-
-	return funcionarios, nil
 }
 
 func (f *FuncionarioRepository) TotalFuncionarios(ctx context.Context, qtx *Queries, id int32) (int64, error) {

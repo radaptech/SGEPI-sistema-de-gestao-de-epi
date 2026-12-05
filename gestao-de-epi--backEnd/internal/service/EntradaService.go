@@ -23,7 +23,6 @@ type EntradaRepository interface {
 	ListarEntradas(ctx context.Context, args repository.ListarEntradasParams) ([]repository.ListarEntradasRow, error)
 	CancelarEntrada(ctx context.Context, qtx *repository.Queries, args repository.CancelarEntradaParams) (int32, error)
 	TotalEntradas(ctx context.Context, args repository.ContarEntradasFiltradasParams) (int64, error)
-	BuscaEntradaDashbord(ctx context.Context, tenant, unidade int32) ([]repository.EntradaDashbordRow, error)
 	EntradaEstoque(ctx context.Context, tenant, unidade int32) ([]repository.EntradaEpiEstoqueRow, error)
 	CancelarEntradaNf(ctx context.Context, qtx *repository.Queries, args repository.CancelarEntradaNFParams) error
 	ContarItensAtivosNF(ctx context.Context, qtx *repository.Queries, args repository.ContarItensAtivosNFParams) (int64, error)
@@ -299,43 +298,5 @@ func (e *EntradaService) BuscaEntradaEstoque(ctx context.Context, tenantId, unid
 			DataEntrada: *configs.NewDataBrPtr(ee.DataEntrada.Time),
 		})
 	}
-	return dto, nil
-}
-
-// EntradaDashbordBusca retorna um resumo das entradas para popular os gráficos do Dashboard
-func (e *EntradaService) EntradaDashbordBusca(ctx context.Context, tenantId, unidade int32) ([]model.EntradaDashbord, error) {
-	// Busca os dados brutos do repositório (referente aos itens de entrada)
-	entradas, err := e.repo.BuscaEntradaDashbord(ctx, tenantId, unidade)
-	if err != nil {
-		// Retorna slice vazia em vez de nil para evitar problemas no JSON do Frontend
-		return []model.EntradaDashbord{}, err
-	}
-
-	dto := make([]model.EntradaDashbord, 0, len(entradas))
-
-	for _, ee := range entradas {
-		// Conversão segura do tipo Numeric do Postgres para Decimal do Go
-		var valorDecimal decimal.Decimal
-		if fVal, err := ee.ValorUnitario.Float64Value(); err == nil {
-			valorDecimal = decimal.NewFromFloat(fVal.Float64)
-		}
-
-		// Mapeia para o DTO do Dashboard (Note o uso de int32 vindo do sqlc)
-		d := model.EntradaDashbord{
-			Id:              int(ee.ID),
-			IdEpi:           int(ee.IDEpi),
-			IdTamanho:       int(ee.IDTamanho),
-			QuantidadeAtual: int(ee.QuantidadeAtual),
-			ValorUnitario:   valorDecimal,
-			Quantidade:      int(ee.Quantidade),
-			// Usa o helper para garantir o ponteiro da data formatada
-			DataEntrada: configs.DataBr(ee.DataEntrada.Time),
-			Lote:        ee.Lote,
-			IdUnidade:   ee.IDUnidade,
-		}
-
-		dto = append(dto, d)
-	}
-
 	return dto, nil
 }

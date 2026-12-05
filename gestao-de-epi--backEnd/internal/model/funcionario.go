@@ -1,5 +1,7 @@
 package model
 
+import "github.com/davi-fernandesx/sistema-de-gestao-de-epi/configs"
+
 // FuncionarioInserir representa o cadastro inicial
 type FuncionarioInserir struct {
 	Nome            string `json:"nome" binding:"required,min=3,max=150"`
@@ -28,21 +30,16 @@ type UpdateFuncionarioRequest struct {
 	IdUnidade      *int32  `json:"id_unidade"`
 }
 
-// FuncionarioDashbord para cards rápidos
-type FuncionarioDashbord struct {
-	Id        int32  `json:"id"`
-	Nome      string `json:"nome"`
-	Matricula int32  `json:"matricula"`
-	IdUnidade int32  `json:"id_unidade"`
-}
-
 // FuncionarioCompletoDto para o perfil detalhado com histórico
 type FuncionarioCompletoDto struct {
-	ID        int32                     `json:"id"`
-	Nome      string                    `json:"nome"`
-	Matricula int32                     `json:"matricula"`
-	Cpf       string                    `json:"cpf"`
-	Funcao    FuncaoDto                 `json:"funcao"`
-	Unidade   UnidadeResumo             `json:"unidade"`
-	Entregas  []EntregaDoFuncionarioDto `json:"entregas"`
+	ID        int32         `json:"id"`
+	Nome      string        `json:"nome"`
+	Matricula int32         `json:"matricula"`
+	Cpf       string        `json:"cpf"`
+	Funcao    FuncaoDto     `json:"funcao"`
+	Unidade   UnidadeResumo `json:"unidade"`
+	// totais no lugar do histórico: a tela só mostra os números
+	TotalEntregas   int32           `json:"total_entregas"`
+	TotalDevolucoes int32           `json:"total_devolucoes"`
+	UltimaEntrega   *configs.DataBr `json:"ultima_entrega"` // null sem entrega
 }

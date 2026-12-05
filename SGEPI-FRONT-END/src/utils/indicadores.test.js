@@ -1,94 +1,59 @@
-import { calcularIndicadores, estoqueBaixo, indicadoresPorUnidade, paraISO, precoMedioPorEpi, ultimosMeses } from "./indicadores";
+import { calcularIndicadores, indicadoresPorUnidade, ultimosMeses } from "./indicadores";
 
-test("datas e janela de meses", () => {
-  expect(paraISO("07/11/2026")).toBe("2026-11-07");
-  expect(paraISO("2026-11-07T00:00:00Z")).toBe("2026-11-07");
+test("janela de meses", () => {
   expect(ultimosMeses(3, "2026-01-15")).toEqual(["2025-11", "2025-12", "2026-01"]);
 });
 
-test("preço médio ponderado", () => {
-  const p = precoMedioPorEpi([
-    { idEpi: 1, quantidade: 10, valor_unitario: 2 },
-    { idEpi: 1, quantidade: 30, valor_unitario: 4 },
-  ]);
-  expect(p[1]).toBeCloseTo(3.5);
-});
-
-test("custo por mês, departamento, conformidade e cobertura", () => {
-  const r = calcularIndicadores({
+test("monta a série, as comparações e o top N com o que o back somou", () => {
+  const ind = calcularIndicadores({
     hojeISO: "2026-11-07",
     meses: 3,
-    epis: [{ id: 1, nome: "Luva", validade_ca: "20/12/2026" }, { id: 2, nome: "Bota", validade_ca: "01/01/2030" }],
-    entradas: [
-      { idEpi: 1, quantidade: 10, valor_unitario: 5, quantidadeAtual: 2 },
-      { idEpi: 2, quantidade: 4, valor_unitario: 100, quantidadeAtual: 4 },
+    servidor: {
+      serie: [
+        { mes: "2026-09", custo: 50, entregas: 2, itens: 5, sem_preco: 1 },
+        { mes: "2026-11", custo: 30, entregas: 1, itens: 3, sem_preco: 0 },
+      ],
+      mes_anterior_ate_hoje: { custo: 10, entregas: 1 },
+      custo_por_departamento: Array.from({ length: 9 }, (_, i) => ({ nome: `D${i}`, valor: 9 - i })).concat({ nome: "Zero", valor: 0 }),
+      epis_mais_entregues: [{ nome: "Luva", valor: 4 }],
+      funcionarios_por_unidade: [{ id_unidade: 1, total: 3 }, { id_unidade: 2, total: 1 }],
+      estoque_acabando: [{ id_epi: 7, item: "Luva", saldo: 3, dias: 27 }],
+    },
+    faltasKit: [{ funcionario_id: 10 }, { funcionario_id: 10 }],
+    epis: [
+      { id: 1, nome: "Bota", ca: "1", validade_ca: "01/01/2030", situacao_ca: "SUSPENSO" },
+      { id: 2, nome: "Óculos", ca: "2", validade_ca: "01/01/2030", situacao_ca: "" },
     ],
-    entregas: [
-      { id: 1, idFuncionario: 10, data_entrega: "05/11/2026" },
-      { id: 2, idFuncionario: 11, data_entrega: "2026-10-20" },
-      { id: 3, idFuncionario: 10, data_entrega: "01/01/2025" }, // fora da janela
-    ],
-    itensEntregues: [
-      { idEntrega: 1, idEpi: 1, quantidade: 3 },
-      { idEntrega: 2, idEpi: 2, quantidade: 1 },
-      { idEntrega: 3, idEpi: 2, quantidade: 9 },
-    ],
-    funcionarios: [{ id: 10 }, { id: 11 }, { id: 12 }, { id: 13 }],
-    departamentoPorFuncionario: { 10: "Obra", 11: "Pátio" },
-    faltasKit: [{ funcionario_id: 12 }, { funcionario_id: 12 }],
   });
 
-  expect(r.serie.map((m) => m.mes)).toEqual(["2026-09", "2026-10", "2026-11"]);
-  expect(r.mesAtual.custo).toBe(15);
-  expect(r.mesAtual.entregas).toBe(1);
-  expect(r.mesAnterior.custo).toBe(100);
-  // entrega de 20/10 fica fora do intervalo 1–7 out
-  expect(r.mesAnteriorAteHoje).toEqual({ rotulo: "1–7 out", custo: 0, entregas: 0 });
-  expect(r.custoPorDepartamento).toEqual([{ nome: "Pátio", valor: 100 }, { nome: "Obra", valor: 15 }]);
-  expect(r.episMaisEntregues[0]).toEqual({ nome: "Luva", valor: 3 });
-  expect(r.conformidade).toBe(75); // 1 de 4 com falta
-  expect(r.caProximos.map((c) => c.item)).toEqual(["Luva"]);
-  // luva: 3 em 90 dias, saldo 2 -> 60 dias, não entra; bota: 1 em 90 dias, saldo 4 -> 360 dias
-  expect(r.estoqueAcabando).toEqual([]);
-});
-
-test("estoque baixo soma os lotes por unidade, EPI e tamanho", () => {
-  const epis = [{ id: 1, alerta_minimo: 5 }, { id: 2, alerta_minimo: 0 }];
-  const r = estoqueBaixo(
-    [
-      { idUnidade: 1, idEpi: 1, idTamanho: 9, quantidadeAtual: 3 },
-      { idUnidade: 1, idEpi: 1, idTamanho: 9, quantidadeAtual: 3 }, // 6 na Loja 1: acima do mínimo
-      { idUnidade: 2, idEpi: 1, idTamanho: 9, quantidadeAtual: 4 }, // 4 na Loja 2: baixo
-      { idUnidade: 2, idEpi: 1, idTamanho: 8, quantidadeAtual: 0 }, // acabou: entra
-      { idUnidade: 2, idEpi: 2, idTamanho: 9, quantidadeAtual: 0 }, // sem mínimo configurado
-    ],
-    epis
-  );
-  expect(r.map((s) => s.id)).toEqual(["2-1-8", "2-1-9"]);
+  // outubro sem entrega entra zerado; o mês atual é parcial
+  expect(ind.serie.map((s) => [s.mes, s.custo, s.parcial])).toEqual([
+    ["2026-09", 50, false],
+    ["2026-10", 0, false],
+    ["2026-11", 30, true],
+  ]);
+  expect(ind.mesAtual).toMatchObject({ rotulo: "nov/26", custo: 30, entregas: 1 });
+  expect(ind.mesAnteriorAteHoje).toEqual({ rotulo: "1–7 out", custo: 10, entregas: 1 });
+  expect(ind.totalFuncionarios).toBe(4);
+  expect(ind.funcionariosComFalta).toBe(1);
+  expect(ind.conformidade).toBe(75);
+  // 9 departamentos com valor: 7 primeiros + "Outros" (2 + 1); o de valor zero sai
+  expect(ind.custoPorDepartamento).toHaveLength(8);
+  expect(ind.custoPorDepartamento.at(-1)).toEqual({ nome: "Outros", valor: 3, outros: true });
+  expect(ind.caProximos.map((c) => c.item)).toEqual(["Bota"]);
+  expect(ind.estoqueAcabando).toEqual([{ id: "est-7", item: "Luva", saldo: 3, dias: 27 }]);
+  expect(ind.itensSemPreco).toBe(1);
 });
 
 test("visão da rede: custo, kit e estoque baixo por unidade", () => {
   const r = indicadoresPorUnidade({
-    hojeISO: "2026-11-07",
-    meses: 3,
     unidades: [{ id: 1, nome: "Loja 1" }, { id: 2, nome: "Loja 2" }, { id: 3, nome: "Loja 3" }],
-    epis: [{ id: 1, alerta_minimo: 5 }],
-    entradas: [
-      { idUnidade: 1, idEpi: 1, idTamanho: 9, quantidade: 10, valor_unitario: 10, quantidadeAtual: 8 },
-      { idUnidade: 2, idEpi: 1, idTamanho: 9, quantidade: 10, valor_unitario: 10, quantidadeAtual: 2 },
-    ],
-    entregas: [
-      { id: 1, idUnidade: 1, data_entrega: "05/11/2026" },
-      { id: 2, idUnidade: 2, data_entrega: "01/10/2026" },
-      { id: 3, idUnidade: 2, data_entrega: "01/01/2025" }, // fora do período
-    ],
-    itensEntregues: [
-      { idEntrega: 1, idEpi: 1, quantidade: 1 },
-      { idEntrega: 2, idEpi: 1, quantidade: 4 },
-      { idEntrega: 3, idEpi: 1, quantidade: 50 },
-    ],
-    funcionarios: [{ id: 10, idUnidade: 1 }, { id: 11, idUnidade: 1 }, { id: 12, idUnidade: 2 }],
-    faltasKit: [{ funcionario_id: 11 }, { funcionario_id: 11 }],
+    servidor: {
+      custo_por_unidade: [{ id_unidade: 1, custo: 10 }, { id_unidade: 2, custo: 40 }],
+      funcionarios_por_unidade: [{ id_unidade: 1, total: 2 }, { id_unidade: 2, total: 1 }],
+    },
+    faltasKit: [{ funcionario_id: 11, id_unidade: 1 }, { funcionario_id: 11, id_unidade: 1 }],
+    estoqueBaixo: [{ idUnidade: 2 }],
   });
 
   expect(r).toEqual([

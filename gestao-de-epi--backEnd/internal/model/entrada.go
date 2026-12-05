@@ -67,18 +67,6 @@ type EntradaEstoqueDto struct {
 	DataEntrada     configs.DataBr  `json:"data_entrada"`
 }
 
-type EntradaDashbord struct {
-	Id              int             `json:"id"`
-	IdEpi           int             `json:"id_epi"`
-	IdTamanho       int             `json:"id_tamanho"`
-	QuantidadeAtual int             `json:"quantidade_atual"`
-	ValorUnitario   decimal.Decimal `json:"valor_unitario"`
-	Quantidade      int             `json:"quantidade"`
-	DataEntrada     configs.DataBr  `json:"data_entrada"`
-	Lote            string          `json:"lote"`
-	IdUnidade       int32           `json:"id_unidade"`
-}
-
 type EpiSimples struct {
 	ID         int    `json:"id"`
 	Nome       string `json:"nome"`

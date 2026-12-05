@@ -90,14 +90,6 @@ func (e *EntregaRepository) ListasEntregasPorMatricula(ctx context.Context, args
 	return entrega, nil
 }
 
-func (e *EntregaRepository) BuscaEntregaDashbord(ctx context.Context, tenant, unidade int32) ([]EntregaDashbordRow, error) {
-	entregas, err := e.q.EntregaDashbord(ctx, EntregaDashbordParams{TenantID: tenant, IDUnidade: pgtype.Int4{Int32: unidade, Valid: unidade > 0}})
-	if err != nil {
-		return nil, helper.TraduzErroPostgres(err)
-	}
-	return entregas, nil
-}
-
 // --- MÉTODOS DE CANCELAMENTO ---
 
 func (e *EntregaRepository) Cancelar(ctx context.Context, qtx *Queries, args CancelarEntregaParams) (int32, error) {
@@ -125,29 +117,6 @@ func (e *EntregaRepository) ReporEstoqueEntrada(ctx context.Context, qtx *Querie
 		return 0, helper.TraduzErroPostgres(err)
 	}
 	return linhasAfetadas, nil
-}
-
-// BuscaEntregaItensDashbord implements [service.EntregaRepository].
-func (e *EntregaRepository) BuscaEntregaItensDashbord(ctx context.Context, tenant, unidade int32) ([]EntregaItensDashbordRow, error) {
-
-	entregaDash, err := e.q.EntregaItensDashbord(ctx, EntregaItensDashbordParams{TenantID: tenant, IDUnidade: pgtype.Int4{Int32: unidade, Valid: unidade > 0}})
-	if err != nil {
-		return []EntregaItensDashbordRow{}, helper.TraduzErroPostgres(err)
-	}
-
-	return entregaDash, nil
-}
-
-// BuscaTodasEntregasDoTenant implements [service.EntregaRepository].
-func (e *EntregaRepository) BuscaTodasEntregasDoTenant(ctx context.Context, tenantId int32) ([]BuscaTodasEntregasDoTenantRow, error) {
-
-	entregasTenant, err := e.q.BuscaTodasEntregasDoTenant(ctx, tenantId)
-	if err != nil {
-
-		return []BuscaTodasEntregasDoTenantRow{}, helper.TraduzErroPostgres(err)
-	}
-
-	return entregasTenant, nil
 }
 
 // ListarEntregasDisponiveis implements [service.EntregaRepository].

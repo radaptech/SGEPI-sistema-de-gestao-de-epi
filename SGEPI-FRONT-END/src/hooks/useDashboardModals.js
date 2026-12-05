@@ -18,6 +18,11 @@ export function useDashboardModals() {
   };
 
   const abrirDetalhes = (card) => {
+    // o histórico de entregas é grande demais para a janela: abre a tela de Entregas (paginada no back)
+    if (card === "entregas") {
+      window.location.hash = "#/Entregas";
+      return;
+    }
     setDetalheCardAberto(card);
   };
 

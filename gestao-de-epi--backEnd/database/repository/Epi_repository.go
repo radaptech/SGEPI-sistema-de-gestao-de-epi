@@ -109,15 +109,6 @@ func (e *EpiRepository) BuscarCaepi(ctx context.Context, ca string) (BuscarCaepi
 	return c, nil
 }
 
-func (e *EpiRepository) BuscaEpiTenant(ctx context.Context, tenant int32) ([]BuscaTodosItensEntreguesDoTenantRow, error) {
-	// Chamada da "Chave Mestra" refatorada anteriormente
-	epi, err := e.q.BuscaTodosItensEntreguesDoTenant(ctx, tenant)
-	if err != nil {
-		return nil, helper.TraduzErroPostgres(err)
-	}
-	return epi, nil
-}
-
 func (e *EpiRepository) BuscaEpiFuncionario(ctx context.Context, idfuncionario, tenantId int32) ([]BuscaItensEntreguesPorFuncionarioRow, error) {
 
 	epi, err := e.q.BuscaItensEntreguesPorFuncionario(ctx, BuscaItensEntreguesPorFuncionarioParams{

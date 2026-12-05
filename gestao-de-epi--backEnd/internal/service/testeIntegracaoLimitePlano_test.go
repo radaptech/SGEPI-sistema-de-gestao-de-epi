@@ -25,7 +25,7 @@ func TestLimiteFuncionariosDoPlano(t *testing.T) {
 	idfuncao := CreateFuncao(t, db, iddep, empresa)
 	primeiro := CreateFuncionario(t, db, iddep, idfuncao, empresa)
 
-	serv := NewFuncionarioService(repository.NewFuncionarioRepository(db), repository.NewEntregaRepository(db), repository.NewEpiRepository(db), db)
+	serv := NewFuncionarioService(repository.NewFuncionarioRepository(db), db)
 	novo := model.FuncionarioInserir{Nome: "Segundo", ID_departamento: int32(iddep), ID_funcao: int32(idfuncao), Cpf: "52998224725"}
 
 	require.ErrorIs(t, serv.SalvarFuncionario(ctx, novo, tenant), helper.ErrLimiteExcedido)

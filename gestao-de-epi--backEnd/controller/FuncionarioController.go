@@ -19,8 +19,7 @@ type FuncionarioService interface {
 	ListaTodosFuncionarios(ctx context.Context, f service.FiltroFuncionario, tenantId int32) (service.FuncionarioPaginado, error)
 	DeletarFuncionario(ctx context.Context, id int, tenantId int32) error
 	AtualizarFuncionarioCompleto(ctx context.Context, id int, req model.UpdateFuncionarioRequest, tenantId int) error
-	FuncionariosDashbord(ctx context.Context, tenantId, unidade int32) ([]model.FuncionarioDashbord, error)
-	FuncionarioCompleto(ctx context.Context, tenantId, unidade int32) ([]model.FuncionarioCompletoDto, error)
+	FuncionarioCompleto(ctx context.Context, filtro service.FiltroFuncionarioCompleto, tenantId, unidade int32) (service.FuncionariosCompletoPaginado, error)
 }
 
 type FuncionarioController struct {
@@ -361,44 +360,15 @@ func (f *FuncionarioController) AtualizaFuncionario() gin.HandlerFunc {
 	}
 }
 
-// BuscaFuncionarioDashbord godoc
-// @Summary      Dashboard de funcionários
-// @Description  Retorna resumo dos funcionários para o dashboard
-// @Tags         Funcionários
-// @Produce      json
-// @Success      200  {array}   model.FuncionarioDashbord
-// @Failure      500  {object}  helper.HTTPError "Erro interno"
-// @Router       /funcionarios/dashboard [get]
-// @Security     BearerAuth
-func (f *FuncionarioController) BuscaFuncionarioDashbord() gin.HandlerFunc {
-
-	return func(ctx *gin.Context) {
-
-		tenantID64, ok := middleware.TenantID(ctx)
-		tenantID := int32(tenantID64)
-		if !ok {
-			ctx.JSON(500, gin.H{"error": "Erro interno de tenant"})
-			return
-		}
-
-		funcionarios, err := f.Service.FuncionariosDashbord(ctx, tenantID, unidadeEscolhida(ctx))
-		if err != nil {
-
-			responderErro(ctx, err, "erro ao busca todos os funcionarios")
-
-			return
-		}
-
-		ctx.JSON(http.StatusOK, funcionarios)
-	}
-}
-
 // FuncionarioCompleto godoc
 // @Summary      Listar funcionários completos
-// @Description  Retorna uma lista detalhada de todos os funcionários
+// @Description  Página da tela de funcionários, com os totais de entregas/devoluções de cada um
 // @Tags         Funcionários
 // @Produce      json
-// @Success      200  {array}   model.FuncionarioCompletoDto
+// @Param        pagina     query    int     false  "Página"
+// @Param        quantidade query    int     false  "Quantidade por página (máx. 100)"
+// @Param        busca      query    string  false  "Nome, matrícula, CPF, função ou departamento"
+// @Success      200  {object}  service.FuncionariosCompletoPaginado
 // @Failure      500  {object}  helper.HTTPError "Erro interno"
 // @Router       /funcionarios/completo [get]
 // @Security     BearerAut
@@ -413,7 +383,13 @@ func (f *FuncionarioController) FuncionarioCompleto() gin.HandlerFunc {
 			return
 		}
 
-		funcionarios, err := f.Service.FuncionarioCompleto(ctx, tenantID, unidadeEscolhida(ctx))
+		var filtro service.FiltroFuncionarioCompleto
+		if err := ctx.ShouldBindQuery(&filtro); err != nil {
+			ctx.JSON(http.StatusBadRequest, gin.H{"error": "parametros de busca invalidos", "detalhes": err.Error()})
+			return
+		}
+
+		funcionarios, err := f.Service.FuncionarioCompleto(ctx, filtro, tenantID, unidadeEscolhida(ctx))
 		if err != nil {
 
 			responderErro(ctx, err, "erro ao busca todos os funcionarios")

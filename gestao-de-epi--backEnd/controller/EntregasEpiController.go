@@ -2,6 +2,7 @@ package controller
 
 import (
 	"context"
+	"encoding/json"
 
 	"errors"
 	"net/http"
@@ -21,11 +22,11 @@ type EntregasService interface {
 	ListaEntregas(ctx context.Context, f service.FiltroEntregas, tenantId int32) (service.EntregaPaginada, error)
 	CancelarEntrega(ctx context.Context, tenantId, id, iduser int) error
 	GerarDadosPdfService(ctx context.Context, matricula string, idEntrega, tenantId int32) (helper.DadosPdf, error)
-	BuscaEntregaDash(ctx context.Context, tenantId, unidade int32) ([]model.EntregaDashbord, error)
-	BuscaItemDash(ctx context.Context, tenantID, unidade int32) ([]model.EntregaItensDashBord, error)
 	TokenEntrega(ctx context.Context, tenantId, idFuncionario int32) (string, error)
 	ListarTrocasPendentes(ctx context.Context, tenantId, unidade int32, dias int) ([]model.TrocaPendenteDto, error)
 	ListarFaltasKit(ctx context.Context, tenantId, unidade int32) ([]model.FaltaKitDto, error)
+	DashboardResumo(ctx context.Context, tenantId, unidade int32) (json.RawMessage, error)
+	DashboardIndicadores(ctx context.Context, tenantId, unidade int32, meses int) (json.RawMessage, error)
 }
 
 type EntregaController struct {
@@ -137,7 +138,10 @@ func (e *EntregaController) Adicionar() gin.HandlerFunc {
 // @Tags         Entregas
 // @Produce      json
 // @Param        pagina     query    int     false  "Página"
-// @Param        quantidade query    int     false  "Quantidade por página"
+// @Param        quantidade query    int     false  "Quantidade por página (máx. 100)"
+// @Param        busca      query    string  false  "Funcionário (nome/matrícula), código de validação ou nome do EPI"
+// @Param        dataInicio query    string  false  "DD/MM/YYYY"
+// @Param        dataFim    query    string  false  "DD/MM/YYYY"
 // @Success      200  {object}  service.EntregaPaginada
 // @Failure      500  {object}  helper.HTTPError "Erro interno"
 // @Router       /entregas [get]
@@ -165,13 +169,6 @@ func (e *EntregaController) ListarEntregas() gin.HandlerFunc {
 				"error": "erro ao receber tenantId",
 			})
 			return
-		}
-
-		if filtro.Pagina <= 0 {
-			filtro.Pagina = 1
-		}
-		if filtro.Quantidade <= 0 {
-			filtro.Quantidade = 1000 // Padrão de 10 itens se não informar
 		}
 
 		entregas, err := e.Service.ListaEntregas(ctx.Request.Context(), filtro, tenantId)
@@ -384,70 +381,64 @@ func (e *EntregaController) ListarFaltasKit() gin.HandlerFunc {
 	}
 }
 
-// BuscarEntregaDashbord godoc
-// @Summary      Resumo das entregas para dashboard
-// @Description  Retorna estatísticas de entregas para visualização em dashboard
-// @Tags         Entregas
+// DashboardResumo godoc
+// @Summary      Números da aba Pendências do dashboard
+// @Description  Entregas no mês, devoluções de hoje, lotes, estoque por EPI e tamanho (saldo e valor) e estoque baixo por unidade, somados no banco
+// @Tags         Dashboard
 // @Produce      json
-// @Success      200  {array}   model.EntregaDashbord
+// @Param        id_unidade  query  int  false  "Só esta unidade (sem ela, todas)"
+// @Success      200  {object}  object
 // @Failure      500  {object}  helper.HTTPError "Erro interno"
-// @Router       /entregas/dashboard [get]
+// @Router       /dashboard-resumo [get]
 // @Security     BearerAuth
-func (e *EntregaController) BuscarEntregaDashbord() gin.HandlerFunc {
-
+func (e *EntregaController) DashboardResumo() gin.HandlerFunc {
 	return func(ctx *gin.Context) {
-
-		tenantId64, ok := middleware.TenantID(ctx)
-		tenantId := int32(tenantId64)
+		tenantId, ok := middleware.TenantID(ctx)
 		if !ok {
-			ctx.JSON(http.StatusInternalServerError, gin.H{
-				"error": "erro interno de tenant",
-			})
+			ctx.JSON(http.StatusInternalServerError, gin.H{"error": "erro interno de tenant"})
 			return
 		}
 
-		entregas, err := e.Service.BuscaEntregaDash(ctx, tenantId, unidadeEscolhida(ctx))
+		resumo, err := e.Service.DashboardResumo(ctx, int32(tenantId), unidadeEscolhida(ctx))
 		if err != nil {
-
-			responderErro(ctx, err, "erro interno do servidor")
+			responderErro(ctx, err, "erro ao montar o resumo do dashboard")
 			return
 		}
-
-		ctx.JSON(http.StatusOK, entregas)
-
+		ctx.Data(http.StatusOK, "application/json; charset=utf-8", resumo)
 	}
 }
 
-// BuscarEntregaItenDashbord godoc
-// @Summary      Resumo dos itens entregues para dashboard
-// @Description  Retorna estatísticas detalhadas por item para o dashboard
-// @Tags         Entregas
+// DashboardIndicadores godoc
+// @Summary      Indicadores do dashboard
+// @Description  Custo e entregas por mês, comparação com o mês anterior, custo por departamento e unidade, EPIs mais entregues e estoque que acaba em 30 dias
+// @Tags         Dashboard
 // @Produce      json
-// @Success      200  {array}   model.EntregaItensDashBord
+// @Param        meses       query  int  false  "Tamanho da janela, de 1 a 24 (padrão 12)"
+// @Param        id_unidade  query  int  false  "Só esta unidade (sem ela, todas)"
+// @Success      200  {object}  object
+// @Failure      400  {object}  helper.HTTPError "meses inválido"
 // @Failure      500  {object}  helper.HTTPError "Erro interno"
-// @Router       /entregas/itens/dashboard [get]
+// @Router       /dashboard-indicadores [get]
 // @Security     BearerAuth
-func (e *EntregaController) BuscarEntregaItenDashbord() gin.HandlerFunc {
-
+func (e *EntregaController) DashboardIndicadores() gin.HandlerFunc {
 	return func(ctx *gin.Context) {
-
-		tenantId64, ok := middleware.TenantID(ctx)
-		tenantId := int32(tenantId64)
+		tenantId, ok := middleware.TenantID(ctx)
 		if !ok {
-			ctx.JSON(http.StatusInternalServerError, gin.H{
-				"error": "erro interno de tenant",
-			})
+			ctx.JSON(http.StatusInternalServerError, gin.H{"error": "erro interno de tenant"})
 			return
 		}
 
-		itens, err := e.Service.BuscaItemDash(ctx, tenantId, unidadeEscolhida(ctx))
+		meses, err := strconv.Atoi(ctx.DefaultQuery("meses", "12"))
+		if err != nil || meses < 1 || meses > 24 {
+			ctx.JSON(http.StatusBadRequest, gin.H{"error": "parâmetro meses deve ser um número entre 1 e 24"})
+			return
+		}
+
+		indicadores, err := e.Service.DashboardIndicadores(ctx, int32(tenantId), unidadeEscolhida(ctx), meses)
 		if err != nil {
-
-			responderErro(ctx, err, "erro interno do servidor")
+			responderErro(ctx, err, "erro ao calcular os indicadores do dashboard")
 			return
 		}
-
-		ctx.JSON(http.StatusOK, itens)
-
+		ctx.Data(http.StatusOK, "application/json; charset=utf-8", indicadores)
 	}
 }

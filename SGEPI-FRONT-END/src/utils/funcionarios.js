@@ -13,44 +13,12 @@ export function normalizarFuncionario(item) {
     departamentoNome: item?.funcao?.departamento?.departamento ?? "Sem departamento",
     entregas: entregas,
     devolucoes: devolucoes,
-    totalEntregas: entregas.length,
-    totalDevolucoes: devolucoes.length,
-    ultimaMovimentacao: entregas.length > 0 
-      ? formatarData(entregas[entregas.length - 1].data_entrega) 
-      : "-"
-  };
-}
-
-export function normalizarDepartamento(item) {
-  return {
-    id: Number(item?.id ?? 0),
-    nome: item.departamento,
-  };
-}
-
-export function normalizarFuncao(item) {
-  return {
-    id: Number(item?.id ?? 0),
-    nome: item.cargo,
-    idDepartamento: item.departamento.id,
-  };
-}
-
-export function normalizarEntrega(item) {
-  return {
-    id: Number(item?.id ?? 0),
-    data_entrega: formatarData(item?.data_entrega ?? item?.created_at),
-    assinatura: item?.assinatura_digital ?? "",
-    itens: Array.isArray(item?.itens) ? item.itens : []
-  };
-}
-
-export function normalizarDevolucao(item) {
-  return {
-    id: Number(item?.id ?? 0),
-    data_devolucao: formatarData(item?.data_devolucao ?? item?.created_at),
-    assinatura: item?.assinatura_digital ?? "",
-    itens: Array.isArray(item?.itens) ? item.itens : []
+    // /funcionario-estoque manda os totais prontos; as outras rotas, a lista
+    totalEntregas: item?.total_entregas ?? entregas.length,
+    totalDevolucoes: item?.total_devolucoes ?? devolucoes.length,
+    ultimaMovimentacao: item?.ultima_entrega
+      ? formatarData(item.ultima_entrega)
+      : entregas.length > 0 ? formatarData(entregas[entregas.length - 1].data_entrega) : "-"
   };
 }
 

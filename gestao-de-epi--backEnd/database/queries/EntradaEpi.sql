@@ -107,16 +107,6 @@ WHERE
     AND (sqlc.narg('id_unidade')::int IS NULL OR ei.id_unidade = sqlc.narg('id_unidade')::int)
     AND ei.id_lote_origem IS NULL;
 
--- name: EntradaDashbord :many
-SELECT
-    ei.id, ei.id_epi, ei.id_tamanho, ei.quantidade_atual, ei.valor_unitario, ei.quantidade,
-    nf.data_emissao as data_entrada, ei.lote, ei.id_unidade
-FROM entrada_epi_item ei
-INNER JOIN entrada_nf nf ON ei.entrada_nf_id = nf.id
-WHERE ei.tenant_id = sqlc.arg('tenant_id') AND ei.ativo = TRUE
-  AND (sqlc.narg('id_unidade')::int IS NULL OR ei.id_unidade = sqlc.narg('id_unidade')::int)
-ORDER BY nf.data_emissao DESC;
-
 -- name: EntradaEpiEstoque :many
 SELECT
     ei.id, ei.lote, ei.quantidade as quantidade_inicial, ei.quantidade_atual,

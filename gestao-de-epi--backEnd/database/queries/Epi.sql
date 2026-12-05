@@ -94,30 +94,6 @@ WHERE e.tenant_id = $1 -- SEGURANÇA
 ORDER BY e.nome;
 
 
--- name: BuscaTodosItensEntreguesDoTenant :many
-SELECT
-    ee.id,
-    ee.id_entrega_cabecalho, -- 🔑 CHAVE MESTRA: Liga o item à entrega correta no Go!
-    ee.quantidade,
-    ee.id_tamanho,
-    t.tamanho as tamanho_nome,
-    ee.id_epi,
-    ep.nome as epi_nome,
-    ep.fabricante,
-    ep.CA,
-    ep.descricao,
-    ep.validade_CA,
-    ep.alerta_minimo,
-    ep.IdTipoProtecao,
-    tp.nome as tipo_protecao_nome
-FROM epis_entregues ee
-INNER JOIN entrega_epi e ON e.id = ee.id_entrega_cabecalho
-INNER JOIN epi ep ON ep.id = ee.id_epi
-INNER JOIN tamanho t ON t.id = ee.id_tamanho
-INNER JOIN tipo_protecao tp ON tp.id = ep.IdTipoProtecao
-WHERE e.tenant_id = $1;
-
-
 -- name: BuscaItensEntreguesPorFuncionario :many
 WITH Entregas AS (
     -- 1. Agrupa e soma todas as quantidades que o funcionário já recebeu por EPI e Tamanho

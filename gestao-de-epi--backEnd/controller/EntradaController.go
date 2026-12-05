@@ -17,7 +17,6 @@ type EntradaService interface {
 	Adicionar(ctx context.Context, model model.EntradaEpiInserir, tenantID int32) error
 	ListarEntradas(ctx context.Context, f service.FiltroEntradas, tenatId int32) (service.EntradaPaginada, error)
 	CancelarEntrada(ctx context.Context, id, idUser, tenantid int) error
-	EntradaDashbordBusca(ctx context.Context, tenantId, unidade int32) ([]model.EntradaDashbord, error)
 	BuscaEntradaEstoque(ctx context.Context, tenantId, unidade int32) ([]model.EntradaEstoqueDto, error)
 }
 
@@ -260,37 +259,6 @@ func (e *EntradaController) CancelarEntrada() gin.HandlerFunc {
 		}
 
 		ctx.Status(http.StatusNoContent)
-	}
-}
-
-// BuscaEntradaDashbord godoc
-// @Summary      Resumo das entradas para dashboard
-// @Description  Retorna dados resumidos das entradas para o dashboard
-// @Tags         Entradas
-// @Produce      json
-// @Success      200  {array}   model.EntradaDashbord
-// @Failure      500  {object}  helper.HTTPError "Erro interno"
-// @Router       /entradas/dashboard [get]
-// @Security     BearerAuth
-func (e *EntradaController) BuscaEntradaDashbord() gin.HandlerFunc {
-
-	return func(ctx *gin.Context) {
-
-		tenantId64, ok := middleware.TenantID(ctx)
-		tenantId := int32(tenantId64)
-		if !ok {
-			ctx.JSON(500, gin.H{"error": "Erro interno de tenant"})
-			return
-		}
-
-		entradas, err := e.service.EntradaDashbordBusca(ctx, tenantId, unidadeEscolhida(ctx))
-		if err != nil {
-
-			responderErro(ctx, err, "erro interno do servidor")
-			return
-		}
-
-		ctx.JSON(http.StatusOK, entradas)
 	}
 }
 

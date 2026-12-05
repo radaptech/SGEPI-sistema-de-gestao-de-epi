@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { Package, Truck, AlertTriangle, CircleDollarSign, ShieldAlert, RefreshCw, UserX } from "lucide-react";
+import { Package, AlertTriangle, CircleDollarSign, ShieldAlert, RefreshCw, UserX } from "lucide-react";
 import { DIAS_ALERTA_CA, DIAS_ALERTA_TROCA } from "./useDashboardResumo";
 import { formatarMoeda } from "../utils/dashboardFormatters";
 
@@ -15,7 +15,6 @@ const VAZIO = {
 export function useDashboardDetalhes(cardAberto, resumoDetalhado) {
   const {
     estoqueDetalhado,
-    entregasTodasDetalhadas,
     alertasDetalhados,
     caVencendoDetalhado,
     trocasDetalhadas,
@@ -55,84 +54,6 @@ export function useDashboardDetalhes(cardAberto, resumoDetalhado) {
             label: "Total em Estoque",
             render: (item) => (
               <span className="font-bold text-ink ">{item.quantidade}</span>
-            ),
-          },
-        ],
-      };
-    }
-
-    if (cardAberto === "entregas") {
-      const agrupadas = {};
-
-      (entregasTodasDetalhadas || []).forEach((item) => {
-        const chave = item.id ? item.id.split("-")[0] : `${item.data}-${item.matricula}`;
-
-        if (!agrupadas[chave]) {
-          agrupadas[chave] = {
-            id: chave,
-            data: item.data,
-            funcionario: item.funcionario,
-            matricula: item.matricula,
-            totalVolumes: 0,
-            itens: [],
-          };
-        }
-
-        agrupadas[chave].itens.push(item);
-        agrupadas[chave].totalVolumes += Number(item.quantidade || 1);
-      });
-
-      return {
-        titulo: "Histórico de Entregas",
-        subtitulo: "Clique na linha da entrega para visualizar os itens detalhados.",
-        icon: <Truck className="w-6 h-6" strokeWidth={2.5} />,
-        dados: Object.values(agrupadas),
-        colunas: [
-          {
-            key: "data",
-            label: "Data",
-            render: (item) => <span className="font-medium ">{item.data}</span>,
-          },
-          {
-            key: "funcionario",
-            label: "Para quem foi entregue",
-            render: (item) => (
-              <div>
-                <div className="font-semibold text-ink ">
-                  {item.funcionario}
-                </div>
-                <div className="text-xs text-ink-2 ">
-                  Matrícula: {item.matricula}
-                </div>
-              </div>
-            ),
-          },
-          {
-            key: "totalVolumes",
-            label: "Total de Volumes",
-            render: (item) => (
-              <span className="font-bold text-ink ">{item.totalVolumes}</span>
-            ),
-          },
-        ],
-        subColunas: [
-          {
-            key: "item",
-            label: "Item entregue",
-            render: (item) => (
-              <div>
-                <div className="font-medium ">{item.item}</div>
-                <div className="text-xs text-ink-2 ">
-                  Tamanho: {item.tamanho}
-                </div>
-              </div>
-            ),
-          },
-          {
-            key: "quantidade",
-            label: "Quantidade",
-            render: (item) => (
-              <span className="font-bold ">{item.quantidade}</span>
             ),
           },
         ],
@@ -389,7 +310,6 @@ export function useDashboardDetalhes(cardAberto, resumoDetalhado) {
   }, [
     cardAberto,
     estoqueDetalhado,
-    entregasTodasDetalhadas,
     alertasDetalhados,
     caVencendoDetalhado,
     trocasDetalhadas,

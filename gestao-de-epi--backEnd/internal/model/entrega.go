@@ -42,36 +42,12 @@ type ItemEntregueDto struct {
 	Tamanho    TamanhoDto  `json:"tamanho"`
 }
 
-// Modelos para Dashboard (Otimizados para serem leves)
-type EntregaDashbord struct {
-	Id             int32          `json:"id"`
-	IdFuncionario  int32          `json:"id_funcionario"`
-	Data_entrega   configs.DataBr `json:"data_entrega"`
-	Assinatura     string         `json:"assinatura"`
-	TokenValidacao string         `json:"token_validacao"`
-	IdUnidade      int32          `json:"id_unidade"`
-}
-
-type EntregaItensDashBord struct {
-	Id                 int32 `json:"id"`
-	IdEntregaCabecalho int32 `json:"id_entrega_cabecalho"`
-	IdEpi              int32 `json:"id_epi"`
-	IdTamanho          int32 `json:"id_tamanho"`
-	Quantidade         int32 `json:"quantidade"`
-}
-
-type EntregaDoFuncionarioDto struct {
-	Id                 int64             `json:"id"`
-	Data_entrega       configs.DataBr    `json:"data_entrega"`
-	Assinatura_Digital string            `json:"assinatura_digital"`
-	Itens              []ItemEntregueDto `json:"itens,omitempty"` // <-- AQUI ELA!
-}
-
 // FaltaKitDto é um EPI do kit da função que o funcionário tem em posse em quantidade menor que a exigida
 type FaltaKitDto struct {
 	FuncionarioId   int32  `json:"funcionario_id"`
 	FuncionarioNome string `json:"funcionario_nome"`
 	Matricula       int32  `json:"matricula"`
+	IdUnidade       int32  `json:"id_unidade"`
 	FuncaoNome      string `json:"funcao_nome"`
 	EpiId           int32  `json:"epi_id"`
 	EpiNome         string `json:"epi_nome"`
