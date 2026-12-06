@@ -341,7 +341,7 @@ func (c cenarioDuasLojas) entrada(t *testing.T, unidade *int32, nf string, qtd i
 		Idfornecedor:       c.fornecedor,
 		Nota_fiscal_numero: nf,
 		Nota_fiscal_serie:  "1",
-		Data_emissao:       *configs.NewDataBrPtr(time.Now().AddDate(0, 0, -1)),
+		Data_emissao:       *configs.NewDataBrPtr(hojeSP().AddDate(0, 0, -1)),
 		Id_user:            c.user,
 		IdUnidade:          unidade,
 		Itens: []model.EntradaEpiItemInserir{{

@@ -308,7 +308,7 @@ func CreateEntradaNfEpi(t *testing.T, db *pgxpool.Pool, tenantID, iduser int64, 
 		tenantID,
 		notaFiscal,
 		notaFiscalSerie,
-		time.Now(), // Data Entrada (Tipo Date no banco, Driver converte)
+		hojeSP(), // Data Entrada (Tipo Date no banco, Driver converte)
 		iduserCriacao,
 		idfornecedor,
 	).Scan(&id)

@@ -181,8 +181,8 @@ func TestEntrega(t *testing.T) {
 	t.Run("ERRO - entregar EPI com CA vencido na data da entrega", func(t *testing.T) {
 		epiVencido := CreateEpi(t, db, protec, empresa)
 		lote := CreateEntradaEpi(t, db, empresa, epiVencido, tamanho, user, entradaNf)
-		// data montada no Go: o CURRENT_DATE do container é UTC e pode já estar no dia seguinte
-		_, err := db.Exec(ctx, "UPDATE epi SET validade_CA = $1 WHERE id = $2", time.Now().AddDate(0, 0, -1).Format("2006-01-02"), epiVencido)
+		// ontem no Brasil, contra a entrega de hoje no Brasil (hojeSP)
+		_, err := db.Exec(ctx, "UPDATE epi SET validade_CA = $1 WHERE id = $2", hojeSP().AddDate(0, 0, -1).Format("2006-01-02"), epiVencido)
 		require.NoError(t, err)
 
 		var saldoAntes int32
@@ -242,7 +242,7 @@ func TestEntrega(t *testing.T) {
 			err := serv.Salvar(ctx, model.EntregaParaInserir{
 				ID_funcionario:     int32(func2),
 				Id_user:            int32(user),
-				Data_entrega:       *configs.NewDataBrPtr(time.Now().AddDate(0, 0, -diasAtras)),
+				Data_entrega:       *configs.NewDataBrPtr(hojeSP().AddDate(0, 0, -diasAtras)),
 				Assinatura_Digital: "teste.pop",
 				Itens:              []model.ItemParaInserir{{ID_epi: int32(idEpi), ID_tamanho: int32(tamanho), Quantidade: qtd}},
 			}, int32(empresa), token)
@@ -319,7 +319,7 @@ func TestEntrega(t *testing.T) {
 		entrega := model.EntregaParaInserir{
 			ID_funcionario: int32(idfuncionarioC),
 			Id_user:        int32(iduser2),
-			Data_entrega:   configs.DataBr(time.Now()),
+			Data_entrega:   configs.DataBr(hojeSP()),
 			IdTroca:        nil,
 			Itens: []model.ItemParaInserir{
 				{ID_epi: int32(idepi2), ID_tamanho: int32(idtam2), Quantidade: 1},
