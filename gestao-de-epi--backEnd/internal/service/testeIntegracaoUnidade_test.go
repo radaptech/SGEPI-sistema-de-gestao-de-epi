@@ -64,7 +64,7 @@ func TestUnidade(t *testing.T) {
 		err := entregaServ.Salvar(ctx, model.EntregaParaInserir{
 			ID_funcionario:     int32(idfuncionario),
 			Id_user:            int32(iduser),
-			Data_entrega:       *configs.NewDataBrPtr(time.Now()),
+			Data_entrega:       *configs.NewDataBrPtr(hojeSP()),
 			Assinatura_Digital: "assinatura-unidade",
 			Itens:              []model.ItemParaInserir{{ID_epi: int32(idepi), ID_tamanho: int32(idtam), Quantidade: 3}},
 		}, int32(empresa), "token-unidade")
@@ -257,7 +257,7 @@ func TestFuncionarioLotacao(t *testing.T) {
 		require.NoError(t, NewEntregaService(repository.NewEntregaRepository(db), db).Salvar(ctx, model.EntregaParaInserir{
 			ID_funcionario:     ana,
 			Id_user:            int32(iduser),
-			Data_entrega:       *configs.NewDataBrPtr(time.Now()),
+			Data_entrega:       *configs.NewDataBrPtr(hojeSP()),
 			Assinatura_Digital: "assinatura-lotacao",
 			Itens:              []model.ItemParaInserir{{ID_epi: int32(idepi), ID_tamanho: int32(idtam), Quantidade: 2}},
 		}, tenant, "token-lotacao"))
@@ -358,7 +358,7 @@ func (c cenarioDuasLojas) entrega(qtd int32, unidade *int32) error {
 	return c.entregas.Salvar(c.ctx, model.EntregaParaInserir{
 		ID_funcionario:     c.funcionario,
 		Id_user:            c.user,
-		Data_entrega:       *configs.NewDataBrPtr(time.Now()),
+		Data_entrega:       *configs.NewDataBrPtr(hojeSP()),
 		Assinatura_Digital: "assinatura-loja",
 		IdUnidade:          unidade,
 		Itens:              []model.ItemParaInserir{{ID_epi: c.epi, ID_tamanho: c.tam, Quantidade: qtd}},
@@ -460,7 +460,7 @@ func TestEstoquePorUnidade(t *testing.T) {
 
 		// pedindo pela Loja 2: falta lá, e o saldo "fora" agora é o da Loja 1
 		err = NewEntregaService(repository.NewEntregaRepository(c.db), c.db).Salvar(c.ctx, model.EntregaParaInserir{
-			ID_funcionario: c.funcionario, Id_user: c.user, Data_entrega: *configs.NewDataBrPtr(time.Now()),
+			ID_funcionario: c.funcionario, Id_user: c.user, Data_entrega: *configs.NewDataBrPtr(hojeSP()),
 			Assinatura_Digital: "x", IdUnidade: &c.loja2,
 			Itens: []model.ItemParaInserir{{ID_epi: c.epi, ID_tamanho: c.tam, Quantidade: 30}},
 		}, c.tenant, "t")
@@ -478,7 +478,7 @@ func TestEstoquePorUnidade(t *testing.T) {
 
 		require.NoError(t, c.devolucoes.SalvarDevolucao(c.ctx, model.DevolucaoInserir{
 			IdFuncionario: int(c.funcionario), IdEpi: int(c.epi), IdMotivo: int(c.motivoVoltaAoEstoque), IdTamanho: int(c.tam),
-			DataDevolucao: *configs.NewDataBrPtr(time.Now()), QuantidadeADevolver: 2, Iduser: int(c.user),
+			DataDevolucao: *configs.NewDataBrPtr(hojeSP()), QuantidadeADevolver: 2, Iduser: int(c.user),
 			AssinaturaDigital: "assinatura-devolucao", Observacao: new(string),
 		}, c.tenant, "token-devolucao"))
 		require.Equal(t, int32(8), c.saldo(t, c.loja1), "Loja 1: 6 + 2 devolvidos")
@@ -507,7 +507,7 @@ func TestEstoquePorUnidade(t *testing.T) {
 		epi, tam := int(c.epi), int(c.tam)
 		require.NoError(t, c.devolucoes.SalvarDevolucao(c.ctx, model.DevolucaoInserir{
 			IdFuncionario: int(c.funcionario), IdEpi: epi, IdMotivo: int(c.motivoVoltaAoEstoque), IdTamanho: tam,
-			DataDevolucao: *configs.NewDataBrPtr(time.Now()), QuantidadeADevolver: 1, Iduser: int(c.user),
+			DataDevolucao: *configs.NewDataBrPtr(hojeSP()), QuantidadeADevolver: 1, Iduser: int(c.user),
 			AssinaturaDigital: "assinatura-troca", Observacao: new(string),
 			Troca: true, IdEpiNovo: &epi, IdTamanhoNovo: &tam, NovaQuantidade: &um,
 		}, c.tenant, "token-troca"))
@@ -552,12 +552,12 @@ func TestFiltroPorUnidade(t *testing.T) {
 	require.NoError(t, c.entrada(t, &c.loja2, "NF-L2", 20, validade))
 	require.NoError(t, c.entrega(2, nil)) // Loja 1
 	require.NoError(t, c.entregas.Salvar(c.ctx, model.EntregaParaInserir{
-		ID_funcionario: bruno, Id_user: c.user, Data_entrega: *configs.NewDataBrPtr(time.Now()), Assinatura_Digital: "b",
+		ID_funcionario: bruno, Id_user: c.user, Data_entrega: *configs.NewDataBrPtr(hojeSP()), Assinatura_Digital: "b",
 		Itens: []model.ItemParaInserir{{ID_epi: c.epi, ID_tamanho: c.tam, Quantidade: 5}},
 	}, c.tenant, "t")) // Loja 2
 	require.NoError(t, c.devolucoes.SalvarDevolucao(c.ctx, model.DevolucaoInserir{
 		IdFuncionario: int(c.funcionario), IdEpi: int(c.epi), IdMotivo: int(c.motivoVoltaAoEstoque), IdTamanho: int(c.tam),
-		DataDevolucao: *configs.NewDataBrPtr(time.Now()), QuantidadeADevolver: 1, Iduser: int(c.user),
+		DataDevolucao: *configs.NewDataBrPtr(hojeSP()), QuantidadeADevolver: 1, Iduser: int(c.user),
 		AssinaturaDigital: "d", Observacao: new(string),
 	}, c.tenant, "t")) // Loja 1
 
@@ -693,7 +693,7 @@ func TestPermissaoPorUnidade(t *testing.T) {
 
 		err := c.devolucoes.SalvarDevolucao(c.ctx, model.DevolucaoInserir{
 			IdFuncionario: int(c.funcionario), IdEpi: int(c.epi), IdMotivo: int(c.motivoVoltaAoEstoque), IdTamanho: int(c.tam),
-			DataDevolucao: *configs.NewDataBrPtr(time.Now()), QuantidadeADevolver: 1, Iduser: int(c.user),
+			DataDevolucao: *configs.NewDataBrPtr(hojeSP()), QuantidadeADevolver: 1, Iduser: int(c.user),
 			AssinaturaDigital: "x", Observacao: new(string),
 		}, c.tenant, "token-f6")
 		require.ErrorIs(t, err, helper.ErrUnidadeSemAcesso, "a devolução volta para a Loja 1")

@@ -47,7 +47,7 @@ func TestEntrega(t *testing.T) {
 		{
 			ID_funcionario:     int32(funcionario),
 			Id_user:            int32(user),
-			Data_entrega:       *configs.NewDataBrPtr(time.Now()),
+			Data_entrega:       *configs.NewDataBrPtr(hojeSP()),
 			Assinatura_Digital: "teste.pop",
 			Itens: []model.ItemParaInserir{
 				{
@@ -151,7 +151,7 @@ func TestEntrega(t *testing.T) {
 		entregaErro := model.EntregaParaInserir{
 			ID_funcionario:     int32(funcionario),
 			Id_user:            int32(user),
-			Data_entrega:       *configs.NewDataBrPtr(time.Now()),
+			Data_entrega:       *configs.NewDataBrPtr(hojeSP()),
 			Assinatura_Digital: "teste.pop",
 			IdTroca:            nil,
 			Itens: []model.ItemParaInserir{
@@ -191,7 +191,7 @@ func TestEntrega(t *testing.T) {
 		entregaVencida := model.EntregaParaInserir{
 			ID_funcionario:     int32(funcionario),
 			Id_user:            int32(user),
-			Data_entrega:       *configs.NewDataBrPtr(time.Now()),
+			Data_entrega:       *configs.NewDataBrPtr(hojeSP()),
 			Assinatura_Digital: "teste.pop",
 			Itens: []model.ItemParaInserir{
 				{ID_epi: int32(epi), ID_tamanho: int32(tamanho), Quantidade: 1},
@@ -221,7 +221,7 @@ func TestEntrega(t *testing.T) {
 		err = serv.Salvar(ctx, model.EntregaParaInserir{
 			ID_funcionario:     int32(funcionario),
 			Id_user:            int32(user),
-			Data_entrega:       *configs.NewDataBrPtr(time.Now()),
+			Data_entrega:       *configs.NewDataBrPtr(hojeSP()),
 			Assinatura_Digital: "teste.pop",
 			Itens:              []model.ItemParaInserir{{ID_epi: int32(epiCancelado), ID_tamanho: int32(tamanho), Quantidade: 1}},
 		}, int32(empresa), "token-ca-cancelado")
@@ -391,7 +391,7 @@ func TestEntrega(t *testing.T) {
 		entregaCancelamento := model.EntregaParaInserir{
 			ID_funcionario:     int32(idfuncionario),
 			Id_user:            int32(iduser),
-			Data_entrega:       *configs.NewDataBrPtr(time.Now()),
+			Data_entrega:       *configs.NewDataBrPtr(hojeSP()),
 			Assinatura_Digital: "teste.pop",
 			Itens: []model.ItemParaInserir{
 				{ID_epi: int32(idepi), ID_tamanho: int32(idtam), Quantidade: 10},
