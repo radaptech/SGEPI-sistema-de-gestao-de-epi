@@ -9,6 +9,7 @@ import (
 	"github.com/davi-fernandesx/sistema-de-gestao-de-epi/controller"
 	"github.com/davi-fernandesx/sistema-de-gestao-de-epi/database/repository"
 	_ "github.com/davi-fernandesx/sistema-de-gestao-de-epi/docs"
+	"github.com/davi-fernandesx/sistema-de-gestao-de-epi/internal/consultaca"
 	"github.com/davi-fernandesx/sistema-de-gestao-de-epi/internal/service"
 	"github.com/davi-fernandesx/sistema-de-gestao-de-epi/middleware"
 	"github.com/gin-gonic/gin"
@@ -114,6 +115,10 @@ func ConfigurarRotas(r *gin.Engine, c *Container, db *pgxpool.Pool) {
 
 	// --- GRUPO 1: Rotas Públicas (Aberta) ---
 	// Qualquer um acessa sem sessão
+
+	// Consulta de CA pública (ca.radaptech.com.br/ca), em HTML para o Google: ver internal/consultaca
+	r.Use(consultaca.RedirecionarRaiz())
+	consultaca.Registrar(r, queries)
 
 	r.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
 	// Na imagem única "/" é o front; só a API sozinha responde a mensagem de boas-vindas.

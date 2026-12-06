@@ -11,6 +11,55 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const buscarCaPorTexto = `-- name: BuscarCaPorTexto :many
+SELECT c.ca, c.equipamento, c.fabricante, c.validade,
+       (c.validade - (now() AT TIME ZONE 'America/Sao_Paulo')::date)::int AS dias
+FROM caepi c
+WHERE NOT EXISTS (
+    SELECT 1 FROM unnest($1::text[]) p
+    WHERE translate(lower(c.equipamento || ' ' || c.fabricante), 'áàâãäéèêëíìîïóòôõöúùûüç', 'aaaaaeeeeiiiiooooouuuuc')
+          NOT LIKE '%' || p || '%'
+)
+ORDER BY (c.validade >= (now() AT TIME ZONE 'America/Sao_Paulo')::date) DESC, c.validade DESC, c.ca
+LIMIT 30
+`
+
+type BuscarCaPorTextoRow struct {
+	Ca          string
+	Equipamento string
+	Fabricante  string
+	Validade    pgtype.Date
+	Dias        int32
+}
+
+// Busca por equipamento ou fabricante: cada palavra (já sem acento e minúscula, vinda do Go) tem
+// que aparecer em algum lugar, sem acento. Os válidos primeiro, os mais novos antes.
+func (q *Queries) BuscarCaPorTexto(ctx context.Context, palavras []string) ([]BuscarCaPorTextoRow, error) {
+	rows, err := q.db.Query(ctx, buscarCaPorTexto, palavras)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []BuscarCaPorTextoRow
+	for rows.Next() {
+		var i BuscarCaPorTextoRow
+		if err := rows.Scan(
+			&i.Ca,
+			&i.Equipamento,
+			&i.Fabricante,
+			&i.Validade,
+			&i.Dias,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const buscarCaepi = `-- name: BuscarCaepi :one
 
 SELECT c.ca, c.validade, c.situacao, c.fabricante, c.equipamento, tp.id AS id_protecao_sugerida
@@ -45,6 +94,93 @@ func (q *Queries) BuscarCaepi(ctx context.Context, ca string) (BuscarCaepiRow, e
 	return i, err
 }
 
+const casDoMesmoFabricante = `-- name: CasDoMesmoFabricante :many
+SELECT c.ca, c.equipamento, c.validade
+FROM caepi c
+WHERE c.fabricante = $1::text AND c.ca <> $2::text
+ORDER BY c.validade DESC, c.ca
+LIMIT 10
+`
+
+type CasDoMesmoFabricanteParams struct {
+	Fabricante string
+	Ca         string
+}
+
+type CasDoMesmoFabricanteRow struct {
+	Ca          string
+	Equipamento string
+	Validade    pgtype.Date
+}
+
+func (q *Queries) CasDoMesmoFabricante(ctx context.Context, arg CasDoMesmoFabricanteParams) ([]CasDoMesmoFabricanteRow, error) {
+	rows, err := q.db.Query(ctx, casDoMesmoFabricante, arg.Fabricante, arg.Ca)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CasDoMesmoFabricanteRow
+	for rows.Next() {
+		var i CasDoMesmoFabricanteRow
+		if err := rows.Scan(&i.Ca, &i.Equipamento, &i.Validade); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const consultaCaPublica = `-- name: ConsultaCaPublica :one
+
+SELECT c.ca, c.validade, c.situacao, c.fabricante, c.equipamento,
+       (c.validade - (now() AT TIME ZONE 'America/Sao_Paulo')::date)::int AS dias,
+       COALESCE(tp.nome, '')::text AS protecao
+FROM caepi c
+LEFT JOIN tipo_protecao tp ON tp.codigo = protecao_por_equipamento(c.equipamento)
+WHERE c.ca = $1::text
+`
+
+type ConsultaCaPublicaRow struct {
+	Ca          string
+	Validade    pgtype.Date
+	Situacao    string
+	Fabricante  string
+	Equipamento string
+	Dias        int32
+	Protecao    string
+}
+
+// Consulta de CA pública (ca.radaptech.com.br/ca): páginas abertas, sem login, para o Google indexar.
+// dias: até a validade, contando de hoje em São Paulo (negativo = venceu)
+func (q *Queries) ConsultaCaPublica(ctx context.Context, ca string) (ConsultaCaPublicaRow, error) {
+	row := q.db.QueryRow(ctx, consultaCaPublica, ca)
+	var i ConsultaCaPublicaRow
+	err := row.Scan(
+		&i.Ca,
+		&i.Validade,
+		&i.Situacao,
+		&i.Fabricante,
+		&i.Equipamento,
+		&i.Dias,
+		&i.Protecao,
+	)
+	return i, err
+}
+
+const contarCaepi = `-- name: ContarCaepi :one
+SELECT COUNT(*) FROM caepi
+`
+
+func (q *Queries) ContarCaepi(ctx context.Context) (int64, error) {
+	row := q.db.QueryRow(ctx, contarCaepi)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 type InserirCaepiParams struct {
 	Ca          string
 	Validade    pgtype.Date
@@ -60,6 +196,38 @@ DELETE FROM caepi
 func (q *Queries) LimparCaepi(ctx context.Context) error {
 	_, err := q.db.Exec(ctx, limparCaepi)
 	return err
+}
+
+const listarCasSitemap = `-- name: ListarCasSitemap :many
+SELECT c.ca FROM caepi c
+ORDER BY length(c.ca), c.ca
+LIMIT $2::int OFFSET $1::int
+`
+
+type ListarCasSitemapParams struct {
+	Pular  int32
+	Limite int32
+}
+
+// ca é texto só com dígitos: ordena como número para as páginas do sitemap não mudarem de lugar
+func (q *Queries) ListarCasSitemap(ctx context.Context, arg ListarCasSitemapParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, listarCasSitemap, arg.Pular, arg.Limite)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var ca string
+		if err := rows.Scan(&ca); err != nil {
+			return nil, err
+		}
+		items = append(items, ca)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const renovarValidadeCaEpis = `-- name: RenovarValidadeCaEpis :execrows

@@ -1,0 +1,41 @@
+{{define "layout"}}<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Titulo}}</title>
+{{with .Descricao}}<meta name="description" content="{{.}}">{{end}}
+{{if .NoIndex}}<meta name="robots" content="noindex, follow">{{end}}
+<link rel="canonical" href="{{.Canonical}}">
+<meta property="og:type" content="website">
+<meta property="og:title" content="{{.Titulo}}">
+{{with .Descricao}}<meta property="og:description" content="{{.}}">{{end}}
+<meta property="og:url" content="{{.Canonical}}">
+<meta property="og:site_name" content="Consulta de CA · RadapTech">
+<link rel="stylesheet" href="/ca/estilo.css">
+</head>
+<body>
+<header class="topo">
+  <div class="faixa">
+    <a class="marca" href="/ca">Consulta de CA <span>· RadapTech</span></a>
+    <a class="topo-link" href="{{linkSGEPI "topo"}}">Sistema de gestão de EPI</a>
+  </div>
+</header>
+<main class="faixa">
+  <form class="busca" action="/ca" method="get" role="search">
+    <label for="q">Número do CA, equipamento ou fabricante</label>
+    <div class="busca-linha">
+      <input id="q" name="q" type="search" {{with .Termo}}value="{{.}}" {{end}}placeholder="Ex.: 34105, luva química, botina" autocomplete="off" required>
+      <button type="submit">Consultar</button>
+    </div>
+  </form>
+  {{template "conteudo" .}}
+</main>
+<footer class="rodape">
+  <div class="faixa">
+    <p>Dados da base pública de Certificados de Aprovação do Ministério do Trabalho e Emprego (CAEPI), atualizada periodicamente. Antes de comprar ou entregar um EPI, confirme também na <a href="https://caepi.mte.gov.br/internet/ConsultaCAInternet.aspx" rel="nofollow noopener">consulta oficial do MTE</a>.</p>
+    <p>Consulta gratuita oferecida pela <a href="https://radaptech.com.br/">RadapTech</a>, que desenvolve o <a href="{{linkSGEPI "rodape"}}">SGEPI</a>, sistema de gestão e entrega de EPIs com assinatura digital.</p>
+  </div>
+</footer>
+</body>
+</html>{{end}}

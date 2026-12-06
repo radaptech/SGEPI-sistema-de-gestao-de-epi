@@ -1,0 +1,43 @@
+{{define "conteudo"}}
+<article class="etiqueta">
+  <div class="etiqueta-topo">
+    <span class="rotulo">Certificado de Aprovação</span>
+    <span class="selo selo-{{.Situacao.Classe}}">{{.Situacao.Rotulo}}</span>
+  </div>
+  <h1><span class="rotulo-ca">CA</span> {{.CA.Ca}}</h1>
+  <p class="equipamento">{{frase .CA.Equipamento}}</p>
+  <dl class="campos">
+    <div><dt>Fabricante / importador</dt><dd>{{.CA.Fabricante}}</dd></div>
+    <div><dt>Validade</dt><dd class="mono">{{data .CA.Validade.Time}}</dd></div>
+    <div><dt>Situação no MTE</dt><dd>{{frase .CA.Situacao}}</dd></div>
+    {{with .CA.Protecao}}<div><dt>Grupo da NR-6</dt><dd>{{.}}</dd></div>{{end}}
+  </dl>
+  <p class="aviso aviso-{{.Situacao.Classe}}">{{.Situacao.Texto}}</p>
+</article>
+
+<aside class="chamada">
+  <h2>Controle o CA de todos os EPIs da sua empresa, sem planilha</h2>
+  <ul>
+    <li>Aviso antes do CA vencer e bloqueio da entrega de EPI com CA vencido, cancelado ou suspenso.</li>
+    <li>Entrega com assinatura do trabalhador no celular e ficha de EPI em PDF na hora.</li>
+    <li>Estoque por lote e validade, pronto para a fiscalização e para a defesa trabalhista.</li>
+  </ul>
+  <a class="botao" href="{{linkSGEPI .CA.Ca}}">Conhecer o SGEPI</a>
+</aside>
+
+<section class="texto">
+  <h2>O que significa a validade do CA {{.CA.Ca}}</h2>
+  <p>O Certificado de Aprovação é o registro do Ministério do Trabalho que autoriza a venda e o uso do EPI. A NR-6 obriga a empresa a fornecer ao trabalhador só EPI com CA, e a fiscalização e a Justiça do Trabalho pedem o comprovante de entrega com o número do CA de cada equipamento.</p>
+  <p>Por isso vale conferir o CA antes de comprar e antes de entregar, e guardar o registro de cada entrega com data, quantidade e assinatura.</p>
+</section>
+
+{{if .Outros}}
+<section class="lista">
+  <h2>Outros CAs de {{.CA.Fabricante}}</h2>
+  <ul>
+    {{range .Outros}}<li><a href="/ca/{{.Ca}}"><span class="mono">CA {{.Ca}}</span> {{frase .Equipamento}}</a><span class="mono validade">{{data .Validade.Time}}</span></li>
+    {{end}}
+  </ul>
+</section>
+{{end}}
+{{end}}

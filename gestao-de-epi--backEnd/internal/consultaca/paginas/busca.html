@@ -1,0 +1,28 @@
+{{define "conteudo"}}
+{{if not .Termo}}
+<section class="texto abertura">
+  <h1>Consulta de CA de EPI</h1>
+  <p>Digite o número do Certificado de Aprovação para ver a validade, a situação no Ministério do Trabalho, o fabricante e o equipamento. Também dá para procurar pelo nome do equipamento ou do fabricante.</p>
+  <p>A consulta é gratuita e usa a base pública do MTE.</p>
+</section>
+{{else}}
+<h1 class="titulo-busca">Busca por “{{.Termo}}”</h1>
+{{with .Aviso}}<p class="aviso aviso-atencao">{{.}}</p>{{end}}
+{{if .Resultados}}
+<section class="lista">
+  <ul>
+    {{range .Resultados}}<li><a href="/ca/{{.Ca}}"><span class="mono">CA {{.Ca}}</span> {{frase .Equipamento}} <span class="fabricante">{{.Fabricante}}</span></a><span class="mono validade{{if lt .Dias 0}} vencido{{end}}">{{if lt .Dias 0}}venceu {{end}}{{data .Validade.Time}}</span></li>
+    {{end}}
+  </ul>
+  {{if eq (len .Resultados) 30}}<p class="nota">Mostrando os 30 primeiros. Refine a busca ou digite o número do CA.</p>{{end}}
+</section>
+{{else if not .Aviso}}
+<p class="aviso aviso-atencao">Nenhum CA encontrado para essa busca. Confira a grafia ou procure pelo número do CA, que vem impresso no próprio EPI.</p>
+{{end}}
+{{end}}
+<aside class="chamada">
+  <h2>Sua empresa ainda controla EPI em ficha de papel?</h2>
+  <p>O SGEPI registra cada entrega com assinatura do trabalhador, avisa antes do CA vencer e gera a ficha de EPI em PDF para a fiscalização.</p>
+  <a class="botao" href="{{linkSGEPI "busca"}}">Conhecer o SGEPI</a>
+</aside>
+{{end}}
