@@ -36,7 +36,7 @@ const urlSGEPI = "https://radaptech.com.br/sistema-epi?utm_source=consulta-ca&ut
 // limite do Google por arquivo de sitemap é 50 mil URLs
 const porSitemap = 40000
 
-//go:embed paginas/*.html paginas/estilo.css
+//go:embed paginas/*.html paginas/estilo.css paginas/favicon.png
 var arquivos embed.FS
 
 var (
@@ -44,6 +44,7 @@ var (
 	tplBusca    = template.Must(template.New("").Funcs(funcoes).ParseFS(arquivos, "paginas/layout.html", "paginas/busca.html"))
 	tplNaoAchou = template.Must(template.New("").Funcs(funcoes).ParseFS(arquivos, "paginas/layout.html", "paginas/nao-encontrado.html"))
 	estilo, _   = arquivos.ReadFile("paginas/estilo.css")
+	favicon, _  = arquivos.ReadFile("paginas/favicon.png") // símbolo da RadapTech, 96x96
 	naoDigito   = regexp.MustCompile(`\D`)
 )
 
@@ -68,6 +69,10 @@ func Registrar(r *gin.Engine, q Consultas) {
 	r.GET("/ca/estilo.css", func(c *gin.Context) {
 		c.Header("Cache-Control", "public, max-age=86400")
 		c.Data(http.StatusOK, "text/css; charset=utf-8", estilo)
+	})
+	r.GET("/ca/favicon.png", func(c *gin.Context) {
+		c.Header("Cache-Control", "public, max-age=604800")
+		c.Data(http.StatusOK, "image/png", favicon)
 	})
 	r.GET("/ca", middleware.RateLimit(rate.Every(time.Second), 30), busca(q))
 	r.GET("/ca/sitemap.xml", indiceSitemap(q))

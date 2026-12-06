@@ -54,6 +54,12 @@ func TestConsultaCaPublica(t *testing.T) {
 			require.Contains(t, corpo, trecho)
 		}
 		require.NotContains(t, corpo, "noindex")
+		require.Contains(t, corpo, "Consulta de CA <span>· SGEPI</span>")
+
+		w = get("/ca/favicon.png")
+		require.Equal(t, http.StatusOK, w.Code)
+		require.Equal(t, "image/png", w.Header().Get("Content-Type"))
+		require.NotZero(t, w.Body.Len())
 	})
 
 	t.Run("vencido pela data, cancelado pelo MTE e perto de vencer", func(t *testing.T) {
