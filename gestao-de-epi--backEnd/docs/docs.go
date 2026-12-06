@@ -233,6 +233,96 @@ const docTemplate = `{
                 }
             }
         },
+        "/dashboard-indicadores": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Custo e entregas por mês, comparação com o mês anterior, custo por departamento e unidade, EPIs mais entregues e estoque que acaba em 30 dias",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Dashboard"
+                ],
+                "summary": "Indicadores do dashboard",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Tamanho da janela, de 1 a 24 (padrão 12)",
+                        "name": "meses",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Só esta unidade (sem ela, todas)",
+                        "name": "id_unidade",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object"
+                        }
+                    },
+                    "400": {
+                        "description": "meses inválido",
+                        "schema": {
+                            "$ref": "#/definitions/helper.HTTPError"
+                        }
+                    },
+                    "500": {
+                        "description": "Erro interno",
+                        "schema": {
+                            "$ref": "#/definitions/helper.HTTPError"
+                        }
+                    }
+                }
+            }
+        },
+        "/dashboard-resumo": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Entregas no mês, devoluções de hoje, lotes, estoque por EPI e tamanho (saldo e valor) e estoque baixo por unidade, somados no banco",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Dashboard"
+                ],
+                "summary": "Números da aba Pendências do dashboard",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Só esta unidade (sem ela, todas)",
+                        "name": "id_unidade",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object"
+                        }
+                    },
+                    "500": {
+                        "description": "Erro interno",
+                        "schema": {
+                            "$ref": "#/definitions/helper.HTTPError"
+                        }
+                    }
+                }
+            }
+        },
         "/departamento/{id}": {
             "delete": {
                 "security": [
@@ -910,40 +1000,6 @@ const docTemplate = `{
                 }
             }
         },
-        "/entradas/dashboard": {
-            "get": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "description": "Retorna dados resumidos das entradas para o dashboard",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "Entradas"
-                ],
-                "summary": "Resumo das entradas para dashboard",
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "type": "array",
-                            "items": {
-                                "$ref": "#/definitions/model.EntradaDashbord"
-                            }
-                        }
-                    },
-                    "500": {
-                        "description": "Erro interno",
-                        "schema": {
-                            "$ref": "#/definitions/helper.HTTPError"
-                        }
-                    }
-                }
-            }
-        },
         "/entradas/estoque": {
             "get": {
                 "security": [
@@ -1048,8 +1104,26 @@ const docTemplate = `{
                     },
                     {
                         "type": "integer",
-                        "description": "Quantidade por página",
+                        "description": "Quantidade por página (máx. 100)",
                         "name": "quantidade",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Funcionário (nome/matrícula), código de validação ou nome do EPI",
+                        "name": "busca",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "DD/MM/YYYY",
+                        "name": "dataInicio",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "DD/MM/YYYY",
+                        "name": "dataFim",
                         "in": "query"
                     }
                 ],
@@ -1116,74 +1190,6 @@ const docTemplate = `{
                         "description": "Erro de validação (Estoque, Funcionário)",
                         "schema": {
                             "$ref": "#/definitions/helper.HTTPError"
-                        }
-                    },
-                    "500": {
-                        "description": "Erro interno",
-                        "schema": {
-                            "$ref": "#/definitions/helper.HTTPError"
-                        }
-                    }
-                }
-            }
-        },
-        "/entregas/dashboard": {
-            "get": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "description": "Retorna estatísticas de entregas para visualização em dashboard",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "Entregas"
-                ],
-                "summary": "Resumo das entregas para dashboard",
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "type": "array",
-                            "items": {
-                                "$ref": "#/definitions/model.EntregaDashbord"
-                            }
-                        }
-                    },
-                    "500": {
-                        "description": "Erro interno",
-                        "schema": {
-                            "$ref": "#/definitions/helper.HTTPError"
-                        }
-                    }
-                }
-            }
-        },
-        "/entregas/itens/dashboard": {
-            "get": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "description": "Retorna estatísticas detalhadas por item para o dashboard",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "Entregas"
-                ],
-                "summary": "Resumo dos itens entregues para dashboard",
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "type": "array",
-                            "items": {
-                                "$ref": "#/definitions/model.EntregaItensDashBord"
-                            }
                         }
                     },
                     "500": {
@@ -2092,7 +2098,7 @@ const docTemplate = `{
                         "BearerAut": []
                     }
                 ],
-                "description": "Retorna uma lista detalhada de todos os funcionários",
+                "description": "Página da tela de funcionários, com os totais de entregas/devoluções de cada um",
                 "produces": [
                     "application/json"
                 ],
@@ -2100,48 +2106,31 @@ const docTemplate = `{
                     "Funcionários"
                 ],
                 "summary": "Listar funcionários completos",
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "type": "array",
-                            "items": {
-                                "$ref": "#/definitions/model.FuncionarioCompletoDto"
-                            }
-                        }
-                    },
-                    "500": {
-                        "description": "Erro interno",
-                        "schema": {
-                            "$ref": "#/definitions/helper.HTTPError"
-                        }
-                    }
-                }
-            }
-        },
-        "/funcionarios/dashboard": {
-            "get": {
-                "security": [
+                "parameters": [
                     {
-                        "BearerAuth": []
+                        "type": "integer",
+                        "description": "Página",
+                        "name": "pagina",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Quantidade por página (máx. 100)",
+                        "name": "quantidade",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Nome, matrícula, CPF, função ou departamento",
+                        "name": "busca",
+                        "in": "query"
                     }
                 ],
-                "description": "Retorna resumo dos funcionários para o dashboard",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "Funcionários"
-                ],
-                "summary": "Dashboard de funcionários",
                 "responses": {
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "type": "array",
-                            "items": {
-                                "$ref": "#/definitions/model.FuncionarioDashbord"
-                            }
+                            "$ref": "#/definitions/service.FuncionariosCompletoPaginado"
                         }
                     },
                     "500": {
@@ -3068,38 +3057,6 @@ const docTemplate = `{
                 }
             }
         },
-        "model.EntradaDashbord": {
-            "type": "object",
-            "properties": {
-                "data_entrada": {
-                    "type": "string"
-                },
-                "id": {
-                    "type": "integer"
-                },
-                "id_epi": {
-                    "type": "integer"
-                },
-                "id_tamanho": {
-                    "type": "integer"
-                },
-                "id_unidade": {
-                    "type": "integer"
-                },
-                "lote": {
-                    "type": "string"
-                },
-                "quantidade": {
-                    "type": "integer"
-                },
-                "quantidade_atual": {
-                    "type": "integer"
-                },
-                "valor_unitario": {
-                    "type": "number"
-                }
-            }
-        },
         "model.EntradaEpiDto": {
             "type": "object",
             "properties": {
@@ -3269,50 +3226,6 @@ const docTemplate = `{
                 }
             }
         },
-        "model.EntregaDashbord": {
-            "type": "object",
-            "properties": {
-                "assinatura": {
-                    "type": "string"
-                },
-                "data_entrega": {
-                    "type": "string"
-                },
-                "id": {
-                    "type": "integer"
-                },
-                "id_funcionario": {
-                    "type": "integer"
-                },
-                "id_unidade": {
-                    "type": "integer"
-                },
-                "token_validacao": {
-                    "type": "string"
-                }
-            }
-        },
-        "model.EntregaDoFuncionarioDto": {
-            "type": "object",
-            "properties": {
-                "assinatura_digital": {
-                    "type": "string"
-                },
-                "data_entrega": {
-                    "type": "string"
-                },
-                "id": {
-                    "type": "integer"
-                },
-                "itens": {
-                    "description": "\u003c-- AQUI ELA!",
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/model.ItemEntregueDto"
-                    }
-                }
-            }
-        },
         "model.EntregaDto": {
             "type": "object",
             "properties": {
@@ -3339,26 +3252,6 @@ const docTemplate = `{
                 },
                 "token_validacao": {
                     "type": "string"
-                }
-            }
-        },
-        "model.EntregaItensDashBord": {
-            "type": "object",
-            "properties": {
-                "id": {
-                    "type": "integer"
-                },
-                "id_entrega_cabecalho": {
-                    "type": "integer"
-                },
-                "id_epi": {
-                    "type": "integer"
-                },
-                "id_tamanho": {
-                    "type": "integer"
-                },
-                "quantidade": {
-                    "type": "integer"
                 }
             }
         },
@@ -3654,6 +3547,9 @@ const docTemplate = `{
                 "funcionario_nome": {
                     "type": "string"
                 },
+                "id_unidade": {
+                    "type": "integer"
+                },
                 "matricula": {
                     "type": "integer"
                 }
@@ -3713,12 +3609,6 @@ const docTemplate = `{
                 "cpf": {
                     "type": "string"
                 },
-                "entregas": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/model.EntregaDoFuncionarioDto"
-                    }
-                },
                 "funcao": {
                     "$ref": "#/definitions/model.FuncaoDto"
                 },
@@ -3731,25 +3621,19 @@ const docTemplate = `{
                 "nome": {
                     "type": "string"
                 },
+                "total_devolucoes": {
+                    "type": "integer"
+                },
+                "total_entregas": {
+                    "description": "totais no lugar do histórico: a tela só mostra os números",
+                    "type": "integer"
+                },
+                "ultima_entrega": {
+                    "description": "null sem entrega",
+                    "type": "string"
+                },
                 "unidade": {
                     "$ref": "#/definitions/model.UnidadeResumo"
-                }
-            }
-        },
-        "model.FuncionarioDashbord": {
-            "type": "object",
-            "properties": {
-                "id": {
-                    "type": "integer"
-                },
-                "id_unidade": {
-                    "type": "integer"
-                },
-                "matricula": {
-                    "type": "integer"
-                },
-                "nome": {
-                    "type": "string"
                 }
             }
         },
@@ -4230,6 +4114,13 @@ const docTemplate = `{
                 },
                 "total": {
                     "type": "integer"
+                },
+                "total_itens": {
+                    "description": "cards da tela, sobre todas as entregas do filtro (não só as da página).\nSó vêm na página 1 (somar o histórico custa): nas outras saem 0, o front mantém os da 1ª.",
+                    "type": "integer"
+                },
+                "total_tipos": {
+                    "type": "integer"
                 }
             }
         },
@@ -4269,6 +4160,37 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "total": {
+                    "type": "integer"
+                }
+            }
+        },
+        "service.FuncionariosCompletoPaginado": {
+            "type": "object",
+            "properties": {
+                "com_movimentacao": {
+                    "type": "integer"
+                },
+                "departamentos_ativos": {
+                    "type": "integer"
+                },
+                "funcionarios": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/model.FuncionarioCompletoDto"
+                    }
+                },
+                "pagina": {
+                    "type": "integer"
+                },
+                "pagina_final": {
+                    "type": "integer"
+                },
+                "total": {
+                    "description": "o que a busca achou",
+                    "type": "integer"
+                },
+                "total_geral": {
+                    "description": "cards da tela: todos os funcionários ativos da unidade, sem a busca",
                     "type": "integer"
                 }
             }

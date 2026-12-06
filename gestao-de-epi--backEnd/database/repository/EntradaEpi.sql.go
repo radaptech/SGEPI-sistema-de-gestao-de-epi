@@ -194,64 +194,6 @@ func (q *Queries) CreateEntradaNF(ctx context.Context, arg CreateEntradaNFParams
 	return id, err
 }
 
-const entradaDashbord = `-- name: EntradaDashbord :many
-SELECT
-    ei.id, ei.id_epi, ei.id_tamanho, ei.quantidade_atual, ei.valor_unitario, ei.quantidade,
-    nf.data_emissao as data_entrada, ei.lote, ei.id_unidade
-FROM entrada_epi_item ei
-INNER JOIN entrada_nf nf ON ei.entrada_nf_id = nf.id
-WHERE ei.tenant_id = $1 AND ei.ativo = TRUE
-  AND ($2::int IS NULL OR ei.id_unidade = $2::int)
-ORDER BY nf.data_emissao DESC
-`
-
-type EntradaDashbordParams struct {
-	TenantID  int32
-	IDUnidade pgtype.Int4
-}
-
-type EntradaDashbordRow struct {
-	ID              int32
-	IDEpi           int32
-	IDTamanho       int32
-	QuantidadeAtual int32
-	ValorUnitario   pgtype.Numeric
-	Quantidade      int32
-	DataEntrada     pgtype.Date
-	Lote            string
-	IDUnidade       int32
-}
-
-func (q *Queries) EntradaDashbord(ctx context.Context, arg EntradaDashbordParams) ([]EntradaDashbordRow, error) {
-	rows, err := q.db.Query(ctx, entradaDashbord, arg.TenantID, arg.IDUnidade)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []EntradaDashbordRow
-	for rows.Next() {
-		var i EntradaDashbordRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.IDEpi,
-			&i.IDTamanho,
-			&i.QuantidadeAtual,
-			&i.ValorUnitario,
-			&i.Quantidade,
-			&i.DataEntrada,
-			&i.Lote,
-			&i.IDUnidade,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const entradaEpiEstoque = `-- name: EntradaEpiEstoque :many
 SELECT
     ei.id, ei.lote, ei.quantidade as quantidade_inicial, ei.quantidade_atual,

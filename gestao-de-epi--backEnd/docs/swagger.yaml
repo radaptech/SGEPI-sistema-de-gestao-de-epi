@@ -271,27 +271,6 @@ definitions:
       subdominio:
         type: string
     type: object
-  model.EntradaDashbord:
-    properties:
-      data_entrada:
-        type: string
-      id:
-        type: integer
-      id_epi:
-        type: integer
-      id_tamanho:
-        type: integer
-      id_unidade:
-        type: integer
-      lote:
-        type: string
-      quantidade:
-        type: integer
-      quantidade_atual:
-        type: integer
-      valor_unitario:
-        type: number
-    type: object
   model.EntradaEpiDto:
     properties:
       data_entrada:
@@ -408,35 +387,6 @@ definitions:
       valor_unitario:
         type: number
     type: object
-  model.EntregaDashbord:
-    properties:
-      assinatura:
-        type: string
-      data_entrega:
-        type: string
-      id:
-        type: integer
-      id_funcionario:
-        type: integer
-      id_unidade:
-        type: integer
-      token_validacao:
-        type: string
-    type: object
-  model.EntregaDoFuncionarioDto:
-    properties:
-      assinatura_digital:
-        type: string
-      data_entrega:
-        type: string
-      id:
-        type: integer
-      itens:
-        description: <-- AQUI ELA!
-        items:
-          $ref: '#/definitions/model.ItemEntregueDto'
-        type: array
-    type: object
   model.EntregaDto:
     properties:
       assinatura_digital:
@@ -455,19 +405,6 @@ definitions:
         type: array
       token_validacao:
         type: string
-    type: object
-  model.EntregaItensDashBord:
-    properties:
-      id:
-        type: integer
-      id_entrega_cabecalho:
-        type: integer
-      id_epi:
-        type: integer
-      id_tamanho:
-        type: integer
-      quantidade:
-        type: integer
     type: object
   model.EntregaParaInserir:
     properties:
@@ -669,6 +606,8 @@ definitions:
         type: integer
       funcionario_nome:
         type: string
+      id_unidade:
+        type: integer
       matricula:
         type: integer
     type: object
@@ -723,10 +662,6 @@ definitions:
     properties:
       cpf:
         type: string
-      entregas:
-        items:
-          $ref: '#/definitions/model.EntregaDoFuncionarioDto'
-        type: array
       funcao:
         $ref: '#/definitions/model.FuncaoDto'
       id:
@@ -735,19 +670,16 @@ definitions:
         type: integer
       nome:
         type: string
+      total_devolucoes:
+        type: integer
+      total_entregas:
+        description: 'totais no lugar do histórico: a tela só mostra os números'
+        type: integer
+      ultima_entrega:
+        description: null sem entrega
+        type: string
       unidade:
         $ref: '#/definitions/model.UnidadeResumo'
-    type: object
-  model.FuncionarioDashbord:
-    properties:
-      id:
-        type: integer
-      id_unidade:
-        type: integer
-      matricula:
-        type: integer
-      nome:
-        type: string
     type: object
   model.FuncionarioInserir:
     properties:
@@ -1054,6 +986,13 @@ definitions:
         type: integer
       total:
         type: integer
+      total_itens:
+        description: |-
+          cards da tela, sobre todas as entregas do filtro (não só as da página).
+          Só vêm na página 1 (somar o histórico custa): nas outras saem 0, o front mantém os da 1ª.
+        type: integer
+      total_tipos:
+        type: integer
     type: object
   service.EpiPaginado:
     properties:
@@ -1079,6 +1018,28 @@ definitions:
       pagina_final:
         type: integer
       total:
+        type: integer
+    type: object
+  service.FuncionariosCompletoPaginado:
+    properties:
+      com_movimentacao:
+        type: integer
+      departamentos_ativos:
+        type: integer
+      funcionarios:
+        items:
+          $ref: '#/definitions/model.FuncionarioCompletoDto'
+        type: array
+      pagina:
+        type: integer
+      pagina_final:
+        type: integer
+      total:
+        description: o que a busca achou
+        type: integer
+      total_geral:
+        description: 'cards da tela: todos os funcionários ativos da unidade, sem
+          a busca'
         type: integer
     type: object
 host: localhost:8080
@@ -1227,6 +1188,65 @@ paths:
       summary: Dashboard
       tags:
       - Empresas
+  /dashboard-indicadores:
+    get:
+      description: Custo e entregas por mês, comparação com o mês anterior, custo
+        por departamento e unidade, EPIs mais entregues e estoque que acaba em 30
+        dias
+      parameters:
+      - description: Tamanho da janela, de 1 a 24 (padrão 12)
+        in: query
+        name: meses
+        type: integer
+      - description: Só esta unidade (sem ela, todas)
+        in: query
+        name: id_unidade
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: object
+        "400":
+          description: meses inválido
+          schema:
+            $ref: '#/definitions/helper.HTTPError'
+        "500":
+          description: Erro interno
+          schema:
+            $ref: '#/definitions/helper.HTTPError'
+      security:
+      - BearerAuth: []
+      summary: Indicadores do dashboard
+      tags:
+      - Dashboard
+  /dashboard-resumo:
+    get:
+      description: Entregas no mês, devoluções de hoje, lotes, estoque por EPI e tamanho
+        (saldo e valor) e estoque baixo por unidade, somados no banco
+      parameters:
+      - description: Só esta unidade (sem ela, todas)
+        in: query
+        name: id_unidade
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: object
+        "500":
+          description: Erro interno
+          schema:
+            $ref: '#/definitions/helper.HTTPError'
+      security:
+      - BearerAuth: []
+      summary: Números da aba Pendências do dashboard
+      tags:
+      - Dashboard
   /departamento/{id}:
     delete:
       description: Remove um departamento pelo ID
@@ -1684,27 +1704,6 @@ paths:
       summary: Cancelar entrada
       tags:
       - Entradas
-  /entradas/dashboard:
-    get:
-      description: Retorna dados resumidos das entradas para o dashboard
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            items:
-              $ref: '#/definitions/model.EntradaDashbord'
-            type: array
-        "500":
-          description: Erro interno
-          schema:
-            $ref: '#/definitions/helper.HTTPError'
-      security:
-      - BearerAuth: []
-      summary: Resumo das entradas para dashboard
-      tags:
-      - Entradas
   /entradas/estoque:
     get:
       description: Retorna entradas relevantes para consulta de estoque
@@ -1734,10 +1733,23 @@ paths:
         in: query
         name: pagina
         type: integer
-      - description: Quantidade por página
+      - description: Quantidade por página (máx. 100)
         in: query
         name: quantidade
         type: integer
+      - description: Funcionário (nome/matrícula), código de validação ou nome do
+          EPI
+        in: query
+        name: busca
+        type: string
+      - description: DD/MM/YYYY
+        in: query
+        name: dataInicio
+        type: string
+      - description: DD/MM/YYYY
+        in: query
+        name: dataFim
+        type: string
       produces:
       - application/json
       responses:
@@ -1818,48 +1830,6 @@ paths:
       security:
       - BearerAu: []
       summary: Cancelar entrega
-      tags:
-      - Entregas
-  /entregas/dashboard:
-    get:
-      description: Retorna estatísticas de entregas para visualização em dashboard
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            items:
-              $ref: '#/definitions/model.EntregaDashbord'
-            type: array
-        "500":
-          description: Erro interno
-          schema:
-            $ref: '#/definitions/helper.HTTPError'
-      security:
-      - BearerAuth: []
-      summary: Resumo das entregas para dashboard
-      tags:
-      - Entregas
-  /entregas/itens/dashboard:
-    get:
-      description: Retorna estatísticas detalhadas por item para o dashboard
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            items:
-              $ref: '#/definitions/model.EntregaItensDashBord'
-            type: array
-        "500":
-          description: Erro interno
-          schema:
-            $ref: '#/definitions/helper.HTTPError'
-      security:
-      - BearerAuth: []
-      summary: Resumo dos itens entregues para dashboard
       tags:
       - Entregas
   /entregas/pdf/{id}/{matricula}:
@@ -2402,16 +2372,28 @@ paths:
       - Funcionários
   /funcionarios/completo:
     get:
-      description: Retorna uma lista detalhada de todos os funcionários
+      description: Página da tela de funcionários, com os totais de entregas/devoluções
+        de cada um
+      parameters:
+      - description: Página
+        in: query
+        name: pagina
+        type: integer
+      - description: Quantidade por página (máx. 100)
+        in: query
+        name: quantidade
+        type: integer
+      - description: Nome, matrícula, CPF, função ou departamento
+        in: query
+        name: busca
+        type: string
       produces:
       - application/json
       responses:
         "200":
           description: OK
           schema:
-            items:
-              $ref: '#/definitions/model.FuncionarioCompletoDto'
-            type: array
+            $ref: '#/definitions/service.FuncionariosCompletoPaginado'
         "500":
           description: Erro interno
           schema:
@@ -2419,27 +2401,6 @@ paths:
       security:
       - BearerAut: []
       summary: Listar funcionários completos
-      tags:
-      - Funcionários
-  /funcionarios/dashboard:
-    get:
-      description: Retorna resumo dos funcionários para o dashboard
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            items:
-              $ref: '#/definitions/model.FuncionarioDashbord'
-            type: array
-        "500":
-          description: Erro interno
-          schema:
-            $ref: '#/definitions/helper.HTTPError'
-      security:
-      - BearerAuth: []
-      summary: Dashboard de funcionários
       tags:
       - Funcionários
   /funcoes:

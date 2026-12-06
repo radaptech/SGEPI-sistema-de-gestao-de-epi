@@ -9,6 +9,7 @@ import (
 	"github.com/davi-fernandesx/sistema-de-gestao-de-epi/controller"
 	"github.com/davi-fernandesx/sistema-de-gestao-de-epi/database/repository"
 	_ "github.com/davi-fernandesx/sistema-de-gestao-de-epi/docs"
+	"github.com/davi-fernandesx/sistema-de-gestao-de-epi/internal/consultaca"
 	"github.com/davi-fernandesx/sistema-de-gestao-de-epi/internal/service"
 	"github.com/davi-fernandesx/sistema-de-gestao-de-epi/middleware"
 	"github.com/gin-gonic/gin"
@@ -64,7 +65,7 @@ func NewContainer(db *pgxpool.Pool) *Container {
 	unidadeService := service.NewUnidadeService(repoUnidade)
 	funcaoService := service.NewFuncaoService(repoFuncao)
 	FornecedorService := service.NewFornecedorService(repoFornecedor)
-	funcionarioService := service.NewFuncionarioService(repoFuncionario, repoEntrega, repoEpi, db)
+	funcionarioService := service.NewFuncionarioService(repoFuncionario, db)
 	tamanhoService := service.NewTamanhoService(repoTamanho)
 	TipoProtecaoService := service.NewProtecaoService(repoTipoProtecao)
 	epiService := service.NewEpiService(repoEpi, db)
@@ -114,6 +115,10 @@ func ConfigurarRotas(r *gin.Engine, c *Container, db *pgxpool.Pool) {
 
 	// --- GRUPO 1: Rotas Públicas (Aberta) ---
 	// Qualquer um acessa sem sessão
+
+	// Consulta de CA pública (ca.radaptech.com.br/ca), em HTML para o Google: ver internal/consultaca
+	r.Use(consultaca.RedirecionarRaiz())
+	consultaca.Registrar(r, queries)
 
 	r.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
 	// Na imagem única "/" é o front; só a API sozinha responde a mensagem de boas-vindas.
@@ -200,7 +205,6 @@ func ConfigurarRotas(r *gin.Engine, c *Container, db *pgxpool.Pool) {
 		//funcionario
 		api.GET("/funcionarios", c.Funcionario.ListarFuncionarios())
 		api.GET("/funcionario/:matricula", c.Funcionario.ListarFuncionarioPorMatricula())
-		api.GET("/funcionarios-dashbord", c.Funcionario.BuscaFuncionarioDashbord())
 		api.GET("/funcionario-estoque", c.Funcionario.FuncionarioCompleto())
 
 		//tamanhos disponiveis para vincular a um epi
@@ -219,7 +223,6 @@ func ConfigurarRotas(r *gin.Engine, c *Container, db *pgxpool.Pool) {
 
 		//entradas
 		api.GET("/entradas", c.Entrada.ListarEntradas())
-		api.GET("/entradas-dashbord", c.Entrada.BuscaEntradaDashbord())
 		api.GET("/entradas-estoque", c.Entrada.BuscaEntradaEstoque())
 
 		//fornecedores
@@ -228,10 +231,10 @@ func ConfigurarRotas(r *gin.Engine, c *Container, db *pgxpool.Pool) {
 		//entregas
 		api.GET("/entregas", c.Entrega.ListarEntregas())
 		api.POST("/cadastro-entregas", c.Entrega.Adicionar())
-		api.GET("/entregas-dashbord", c.Entrega.BuscarEntregaDashbord())
-		api.GET("/entrega-itens-dashbord", c.Entrega.BuscarEntregaItenDashbord())
 		api.GET("/trocas-pendentes", c.Entrega.ListarTrocasPendentes())
 		api.GET("/faltas-kit", c.Entrega.ListarFaltasKit())
+		api.GET("/dashboard-resumo", c.Entrega.DashboardResumo())
+		api.GET("/dashboard-indicadores", c.Entrega.DashboardIndicadores())
 
 		//devolucao
 		api.POST("/cadastro-devolucao", c.Devolucao.Adicionar())

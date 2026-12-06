@@ -26,8 +26,7 @@ SELECT
     ee.id as entrega_id, ee.data_entrega, ee.assinatura, ee.token_validacao, ee.id_usuario_entrega,    
     f.id as func_id, f.nome as func_nome, f.matricula,
     d.id as dep_id, d.nome as dep_nome,
-    ff.id as funcao_id, ff.nome as funcao_nome,
-    COUNT(*) OVER() as total_geral
+    ff.id as funcao_id, ff.nome as funcao_nome
 FROM entrega_epi ee
 INNER JOIN funcionario f ON ee.idfuncionario = f.id
 INNER JOIN departamento d ON f.iddepartamento = d.id
@@ -41,8 +40,69 @@ WHERE
     AND (sqlc.narg('id_entrega')::int IS NULL OR ee.id = sqlc.narg('id_entrega'))
     AND (sqlc.narg('idfuncionario')::int IS NULL OR ee.idfuncionario = sqlc.narg('idfuncionario'))
     AND (sqlc.narg('id_unidade')::int IS NULL OR ee.id_unidade = sqlc.narg('id_unidade')::int)
-ORDER BY ee.data_entrega DESC
+    AND (sqlc.narg('data_inicio')::date IS NULL OR ee.data_entrega >= sqlc.narg('data_inicio')::date)
+    AND (sqlc.narg('data_fim')::date IS NULL OR ee.data_entrega <= sqlc.narg('data_fim')::date)
+    -- busca da tela: funcionário (nome/matrícula), código de validação ou nome de um EPI entregue
+    AND (sqlc.narg('busca')::text IS NULL
+        OR f.nome ILIKE '%' || sqlc.narg('busca') || '%'
+        OR f.matricula::text LIKE '%' || sqlc.narg('busca') || '%'
+        OR ee.token_validacao ILIKE '%' || sqlc.narg('busca') || '%'
+        -- IN, não EXISTS correlacionado: os EPIs que batem com a busca saem uma vez só
+        OR ee.id IN (
+            SELECT ie.id_entrega_cabecalho FROM epis_entregues ie
+            WHERE ie.tenant_id = sqlc.arg('tenant_id') AND ie.ativo = TRUE
+              AND ie.id_epi IN (SELECT ep.id FROM epi ep WHERE ep.tenant_id = sqlc.arg('tenant_id')
+                                  AND ep.nome ILIKE '%' || sqlc.narg('busca') || '%')
+        ))
+ORDER BY ee.data_entrega DESC, ee.id DESC -- id desempata: sem ele o OFFSET repete/pula entregas do mesmo dia
 LIMIT $1 OFFSET $2;
+
+-- Total e números dos cards da listagem acima, com os mesmos filtros. Fica à parte porque o
+-- COUNT(*) OVER() obrigava a montar o join de todas as entregas a cada página.
+-- name: ResumoEntregas :one
+WITH filtradas AS (
+    SELECT ee.id FROM entrega_epi ee
+    INNER JOIN funcionario f ON ee.idfuncionario = f.id
+    WHERE
+    ee.tenant_id = sqlc.arg('tenant_id')
+    AND (
+        (sqlc.arg('canceladas')::boolean IS FALSE AND ee.cancelada_em IS NULL) OR
+        (sqlc.arg('canceladas')::boolean IS TRUE AND ee.cancelada_em IS NOT NULL)
+    )
+    AND (sqlc.narg('id_entrega')::int IS NULL OR ee.id = sqlc.narg('id_entrega'))
+    AND (sqlc.narg('idfuncionario')::int IS NULL OR ee.idfuncionario = sqlc.narg('idfuncionario'))
+    AND (sqlc.narg('id_unidade')::int IS NULL OR ee.id_unidade = sqlc.narg('id_unidade')::int)
+    AND (sqlc.narg('data_inicio')::date IS NULL OR ee.data_entrega >= sqlc.narg('data_inicio')::date)
+    AND (sqlc.narg('data_fim')::date IS NULL OR ee.data_entrega <= sqlc.narg('data_fim')::date)
+    -- busca da tela: funcionário (nome/matrícula), código de validação ou nome de um EPI entregue
+    AND (sqlc.narg('busca')::text IS NULL
+        OR f.nome ILIKE '%' || sqlc.narg('busca') || '%'
+        OR f.matricula::text LIKE '%' || sqlc.narg('busca') || '%'
+        OR ee.token_validacao ILIKE '%' || sqlc.narg('busca') || '%'
+        -- IN, não EXISTS correlacionado: os EPIs que batem com a busca saem uma vez só
+        OR ee.id IN (
+            SELECT ie.id_entrega_cabecalho FROM epis_entregues ie
+            WHERE ie.tenant_id = sqlc.arg('tenant_id') AND ie.ativo = TRUE
+              AND ie.id_epi IN (SELECT ep.id FROM epi ep WHERE ep.tenant_id = sqlc.arg('tenant_id')
+                                  AND ep.nome ILIKE '%' || sqlc.narg('busca') || '%')
+        ))
+)
+-- uma linha por EPI+tamanho: a soma dá os itens e a contagem dá os tipos, numa passada só
+-- (COUNT(DISTINCT) ordenava em disco). JOIN e não IN: com IN o plano virava um loop por entrega.
+-- com_cards = false pula a soma (~70 ms com 120 mil itens): o service só pede na 1ª página,
+-- as outras precisam só do total. ponytail: a 1ª página ainda soma o histórico do filtro inteiro;
+-- se pesar, guardar os totais por dia.
+SELECT
+    (SELECT COUNT(*) FROM filtradas)::bigint AS total,
+    COALESCE(SUM(t.quantidade), 0)::bigint AS total_itens,
+    COUNT(t.quantidade)::bigint AS total_tipos
+FROM (
+    SELECT SUM(i.quantidade) AS quantidade
+    FROM epis_entregues i
+    INNER JOIN filtradas fl ON fl.id = i.id_entrega_cabecalho
+    WHERE sqlc.arg('com_cards')::boolean AND i.tenant_id = sqlc.arg('tenant_id') AND i.ativo = TRUE
+    GROUP BY i.id_epi, i.id_tamanho
+) t;
 
 -- name: CancelarEntrega :one
 UPDATE entrega_epi
@@ -66,7 +126,7 @@ INNER JOIN tipo_protecao tp ON e.idtipoprotecao = tp.id
 INNER JOIN tamanho t ON i.id_tamanho = t.id
 WHERE 
     i.tenant_id = sqlc.arg('tenant_id') 
-    AND (sqlc.arg('id_entrega')::int = 0 OR i.id_entrega_cabecalho = sqlc.arg('id_entrega'))
+    AND i.id_entrega_cabecalho = ANY(sqlc.arg('ids_entrega')::int[])
     AND i.ativo = TRUE;
 
 -- name: ListarItensEntregueCancelados :many
@@ -114,31 +174,6 @@ and ee.id = $3
 AND ee.ativo = TRUE
 ORDER BY i.id;
 
--- name: EntregaDashbord :many
-SELECT
-    id, IdFuncionario, data_entrega,
-    assinatura, token_validacao, id_unidade
-FROM entrega_epi
-WHERE tenant_id = sqlc.arg('tenant_id') AND ativo = TRUE
-  AND (sqlc.narg('id_unidade')::int IS NULL OR id_unidade = sqlc.narg('id_unidade')::int);
-
--- name: EntregaItensDashbord :many
-SELECT
-    id, id_entrega_cabecalho, id_epi, id_tamanho, quantidade
-FROM epis_entregues ie
-WHERE ie.tenant_id = sqlc.arg('tenant_id') AND ie.ativo = TRUE
-  AND (sqlc.narg('id_unidade')::int IS NULL OR EXISTS (
-      SELECT 1 FROM entrega_epi ee
-      WHERE ee.id = ie.id_entrega_cabecalho AND ee.tenant_id = ie.tenant_id AND ee.id_unidade = sqlc.narg('id_unidade')::int
-  ));
--- name: BuscaTodasEntregasDoTenant :many
-SELECT 
-    id, 
-    IdFuncionario,
-    data_entrega, 
-    assinatura
-FROM entrega_epi
-WHERE tenant_id = $1 AND ativo = TRUE;
 -- name: ListarTrocasPendentes :many
 -- EPIs com vida útil cadastrada que o funcionário ainda tem em posse (entregue − devolvido > 0)
 -- e cuja última entrega + vida_util_dias vence até a data informada. A troca na devolução gera
@@ -186,7 +221,7 @@ WITH entregue AS (
     GROUP BY d.idfuncionario, d.idepi
 )
 SELECT
-    f.id AS funcionario_id, f.nome AS funcionario_nome, f.matricula,
+    f.id AS funcionario_id, f.nome AS funcionario_nome, f.matricula, f.id_unidade,
     fn.nome AS funcao_nome,
     e.id AS epi_id, e.nome AS epi_nome,
     fe.quantidade AS exigido,

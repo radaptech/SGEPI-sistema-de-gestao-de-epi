@@ -27,21 +27,17 @@ type FuncionarioRepository interface {
 	AtualizarFuncionarioCpf(ctx context.Context, arg repository.UpdateFuncionarioCpfParams, qtx *repository.Queries) (int64, error)
 	AtualizarFuncionarioDepartamento(ctx context.Context, arg repository.UpdateFuncionarioDepartamentoParams, qtx *repository.Queries) (int64, error)
 	AtualizarFuncionarioFuncao(ctx context.Context, arg repository.UpdateFuncionarioFuncaoParams, qtx *repository.Queries) (int64, error)
-	BuscarFuncionarioDashbord(ctx context.Context, tenant, unidade int32) ([]repository.BuscaFuncionarioDashbordRow, error)
-	BuscaFuncionarioCompleto(ctx context.Context, tenant, unidade int32) ([]repository.BuscaFuncionarioCompletoRow, error)
 	TotalFuncionarios(ctx context.Context, qtx *repository.Queries, id int32) (int64, error)
 }
 
 type FuncionarioService struct {
-	repo        FuncionarioRepository
-	repoEntrega EntregaRepository
-	repoEpi     EpiRepository
-	db          *pgxpool.Pool
-	queries     *repository.Queries
+	repo    FuncionarioRepository
+	db      *pgxpool.Pool
+	queries *repository.Queries
 }
 
-func NewFuncionarioService(f FuncionarioRepository, e EntregaRepository, ep EpiRepository, pool *pgxpool.Pool) *FuncionarioService {
-	return &FuncionarioService{repo: f, repoEntrega: e, repoEpi: ep, db: pool, queries: repository.New(pool)}
+func NewFuncionarioService(f FuncionarioRepository, pool *pgxpool.Pool) *FuncionarioService {
+	return &FuncionarioService{repo: f, db: pool, queries: repository.New(pool)}
 }
 
 func (f *FuncionarioService) SalvarFuncionario(ctx context.Context, model model.FuncionarioInserir, tenantId int32) error {
@@ -427,141 +423,82 @@ func (f *FuncionarioService) AtualizarFuncionarioCompleto(ctx context.Context, i
 	return tx.Commit(ctx)
 }
 
-func (f *FuncionarioService) FuncionariosDashbord(ctx context.Context, tenantId, unidade int32) ([]model.FuncionarioDashbord, error) {
-
-	funcionarios, err := f.repo.BuscarFuncionarioDashbord(ctx, tenantId, unidade)
-	if err != nil {
-
-		return []model.FuncionarioDashbord{}, err
-	}
-
-	dto := make([]model.FuncionarioDashbord, 0, len(funcionarios))
-
-	for _, ff := range funcionarios {
-
-		fun := model.FuncionarioDashbord{
-
-			Id:        ff.ID,
-			Nome:      ff.Nome,
-			Matricula: ff.Matricula,
-			IdUnidade: ff.IDUnidade,
-		}
-
-		dto = append(dto, fun)
-	}
-
-	return dto, nil
+type FiltroFuncionarioCompleto struct {
+	Busca string `form:"busca"` // nome, matrícula, CPF, função ou departamento
+	FiltroPaginacao
 }
 
-func (f *FuncionarioService) FuncionarioCompleto(ctx context.Context, tenantId, unidade int32) ([]model.FuncionarioCompletoDto, error) {
+type FuncionariosCompletoPaginado struct {
+	Funcionarios []model.FuncionarioCompletoDto `json:"funcionarios"`
+	Total        int64                          `json:"total"` // o que a busca achou
+	Pagina       int32                          `json:"pagina"`
+	PaginaFinal  int32                          `json:"pagina_final"`
+	// cards da tela: todos os funcionários ativos da unidade, sem a busca
+	TotalGeral          int64 `json:"total_geral"`
+	DepartamentosAtivos int64 `json:"departamentos_ativos"`
+	ComMovimentacao     int64 `json:"com_movimentacao"`
+}
 
-	// 1. Busca todos os funcionários
-	funcionarios, err := f.repo.BuscaFuncionarioCompleto(ctx, tenantId, unidade)
+// FuncionarioCompleto: página da tela de funcionários, com os totais de movimentação de cada um
+// (o histórico de entregas inteiro, que a tela não mostrava, pesava dezenas de MB por chamada).
+func (f *FuncionarioService) FuncionarioCompleto(ctx context.Context, filtro FiltroFuncionarioCompleto, tenantId, unidade int32) (FuncionariosCompletoPaginado, error) {
+	if filtro.Quantidade <= 0 {
+		filtro.Quantidade = 10 // o Paginacao cairia em 1
+	}
+	pag := Paginacao(filtro.FiltroPaginacao) // máx. 100
+	busca := strings.TrimSpace(filtro.Busca)
+	params := repository.BuscaFuncionarioCompletoParams{
+		TenantID:  tenantId,
+		IDUnidade: pgtype.Int4{Int32: unidade, Valid: unidade > 0},
+		Busca:     pgtype.Text{String: busca, Valid: busca != ""},
+		Limite:    pag.Limit,
+		Pular:     pag.Offset,
+	}
+
+	funcionarios, err := f.queries.BuscaFuncionarioCompleto(ctx, params)
 	if err != nil {
-		return nil, err
+		return FuncionariosCompletoPaginado{}, helper.TraduzErroPostgres(err)
 	}
-
-	// 2. Busca TODAS as entregas desse Tenant
-	entregasDB, err := f.repoEntrega.BuscaTodasEntregasDoTenant(ctx, tenantId)
+	resumo, err := f.queries.ResumoFuncionarios(ctx, repository.ResumoFuncionariosParams{
+		TenantID: params.TenantID, IDUnidade: params.IDUnidade, Busca: params.Busca,
+	})
 	if err != nil {
-		return nil, err
+		return FuncionariosCompletoPaginado{}, helper.TraduzErroPostgres(err)
 	}
 
-	// 3. Busca TODOS os Itens entregues desse Tenant
-	// (Assumindo que você criou o método no repoEntrega ou similar)
-	itensDB, err := f.repoEpi.BuscaEpiTenant(ctx, tenantId)
-	if err != nil {
-		return nil, err
-	}
-
-	// 4. MÁGICA 1: Agrupa os Itens usando um Map (Chave = ID da Entrega)
-	mapItens := make(map[int64][]model.ItemEntregueDto)
-
-	for _, item := range itensDB {
-		idEntrega := int64(item.IDEntregaCabecalho)
-
-		// Cuidado aqui com os tipos de data. Se for pgtype.Date, acesse o .Time
-		dtoItem := model.ItemEntregueDto{
-			Id:         item.ID,
-			Quantidade: item.Quantidade,
-			Tamanho: model.TamanhoDto{
-				ID:      int(item.IDTamanho),
-				Tamanho: item.TamanhoNome,
-			},
-			Epi: model.EpiResponse{
-				Id:             item.IDEpi,
-				Nome:           item.EpiNome,
-				Fabricante:     item.Fabricante,
-				CA:             item.Ca,
-				Descricao:      item.Descricao,
-				DataValidadeCa: *configs.NewDataBrPtr(item.ValidadeCa.Time),
-				AlertaMinimo:   int(item.AlertaMinimo),
-				Protecao: model.TipoProtecaoDto{
-					ID:   int64(item.Idtipoprotecao),
-					Nome: item.TipoProtecaoNome,
-				},
-			},
-		}
-
-		mapItens[idEntrega] = append(mapItens[idEntrega], dtoItem)
-	}
-
-	// 5. MÁGICA 2: Agrupa as entregas usando um Map (Chave = ID do Funcionário)
-	mapEntregas := make(map[int][]model.EntregaDoFuncionarioDto)
-
-	for _, e := range entregasDB {
-		funcID := int(e.Idfuncionario)
-		entregaID := int64(e.ID)
-
-		// Pega os itens daquela entrega (se não tiver, garante um array vazio pro JSON ficar bonito)
-		itensDaEntrega := mapItens[entregaID]
-		if itensDaEntrega == nil {
-			itensDaEntrega = []model.ItemEntregueDto{}
-		}
-
-		dtoEntrega := model.EntregaDoFuncionarioDto{
-			Id:                 entregaID,
-			Data_entrega:       *configs.NewDataBrPtr(e.DataEntrega.Time),
-			Assinatura_Digital: e.Assinatura,
-			Itens:              itensDaEntrega, // Pluga a lista de Itens aqui!
-		}
-
-		mapEntregas[funcID] = append(mapEntregas[funcID], dtoEntrega)
-	}
-
-	// 6. Monta o DTO final do Funcionário
 	dto := make([]model.FuncionarioCompletoDto, 0, len(funcionarios))
-
-	for _, funcionario := range funcionarios {
-		funcID := int(funcionario.ID)
-
-		// Pega as entregas (se não tiver, garante array vazio)
-		entregasDoFunc := mapEntregas[funcID]
-		if entregasDoFunc == nil {
-			entregasDoFunc = []model.EntregaDoFuncionarioDto{}
+	for _, fn := range funcionarios {
+		var ultima *configs.DataBr
+		if fn.UltimaEntrega.Valid {
+			ultima = configs.NewDataBrPtr(fn.UltimaEntrega.Time)
 		}
-
-		ff := model.FuncionarioCompletoDto{
-			ID:        int32(funcID),
-			Nome:      funcionario.Nome,
-			Matricula: funcionario.Matricula,
-			Cpf:       funcionario.Cpf.String,
+		dto = append(dto, model.FuncionarioCompletoDto{
+			ID:        fn.ID,
+			Nome:      fn.Nome,
+			Matricula: fn.Matricula,
+			Cpf:       fn.Cpf.String,
 			Funcao: model.FuncaoDto{
-				ID:     int(funcionario.Idfuncao),
-				Funcao: funcionario.FuncaoNome,
+				ID:     int(fn.Idfuncao),
+				Funcao: fn.FuncaoNome,
 				Departamento: model.DepartamentoDto{
-					ID:           int(funcionario.Iddepartamento),
-					Departamento: funcionario.DepartamentoNome,
+					ID:           int(fn.Iddepartamento),
+					Departamento: fn.DepartamentoNome,
 				},
 			},
-			Unidade:  model.UnidadeResumo{ID: funcionario.IDUnidade, Nome: funcionario.UnidadeNome},
-			Entregas: entregasDoFunc, // Pluga a lista de Entregas aqui!
-		}
-
-		dto = append(dto, ff)
+			Unidade:         model.UnidadeResumo{ID: fn.IDUnidade, Nome: fn.UnidadeNome},
+			TotalEntregas:   fn.TotalEntregas,
+			TotalDevolucoes: fn.TotalDevolucoes,
+			UltimaEntrega:   ultima,
+		})
 	}
 
-	return dto, nil
+	return FuncionariosCompletoPaginado{
+		Funcionarios: dto, Total: resumo.Total, Pagina: pag.PaginaAtual,
+		PaginaFinal:         int32(math.Ceil(float64(resumo.Total) / float64(pag.Limit))),
+		TotalGeral:          resumo.TotalGeral,
+		DepartamentosAtivos: resumo.DepartamentosAtivos,
+		ComMovimentacao:     resumo.ComMovimentacao,
+	}, nil
 }
 
 // unidadeAtiva recusa unidade inexistente, desativada ou de outro tenant

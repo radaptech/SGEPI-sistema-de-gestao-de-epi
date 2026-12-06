@@ -99,19 +99,38 @@ SELECT
     fn.IdDepartamento, 
     d.nome as departamento_nome,
     fn.id_unidade,
-    u.nome as unidade_nome
+    u.nome as unidade_nome,
+    (SELECT COUNT(*) FROM entrega_epi ee
+      WHERE ee.idfuncionario = fn.id AND ee.tenant_id = fn.tenant_id AND ee.ativo = TRUE)::int AS total_entregas,
+    (SELECT MAX(ee.data_entrega) FROM entrega_epi ee
+      WHERE ee.idfuncionario = fn.id AND ee.tenant_id = fn.tenant_id AND ee.ativo = TRUE)::date AS ultima_entrega,
+    (SELECT COUNT(*) FROM devolucao dv
+      WHERE dv.idfuncionario = fn.id AND dv.tenant_id = fn.tenant_id AND dv.ativo = TRUE)::int AS total_devolucoes
 FROM funcionario fn
 INNER JOIN departamento d ON fn.IdDepartamento = d.id
 INNER JOIN funcao f ON fn.IdFuncao = f.id
 INNER JOIN unidade u ON u.id = fn.id_unidade AND u.tenant_id = fn.tenant_id
-WHERE fn.tenant_id = $1 
+WHERE fn.tenant_id = $1
   AND fn.ativo = TRUE
   AND ($2::int IS NULL OR fn.id_unidade = $2::int)
+  AND ($3::text IS NULL
+      OR fn.nome ILIKE '%' || $3 || '%'
+      OR fn.matricula::text LIKE '%' || $3 || '%'
+      OR f.nome ILIKE '%' || $3 || '%'
+      OR d.nome ILIKE '%' || $3 || '%'
+      -- CPF é gravado só com dígitos: "123.456" acha "123456..."
+      OR (regexp_replace($3, '\D', '', 'g') <> ''
+          AND fn.cpf LIKE '%' || regexp_replace($3, '\D', '', 'g') || '%'))
+ORDER BY fn.nome, fn.id
+LIMIT $5 OFFSET $4
 `
 
 type BuscaFuncionarioCompletoParams struct {
 	TenantID  int32
 	IDUnidade pgtype.Int4
+	Busca     pgtype.Text
+	Pular     int32
+	Limite    int32
 }
 
 type BuscaFuncionarioCompletoRow struct {
@@ -125,10 +144,20 @@ type BuscaFuncionarioCompletoRow struct {
 	DepartamentoNome string
 	IDUnidade        int32
 	UnidadeNome      string
+	TotalEntregas    int32
+	UltimaEntrega    pgtype.Date
+	TotalDevolucoes  int32
 }
 
+// Tela de funcionários: uma página, com os totais de movimentação no lugar do histórico inteiro.
 func (q *Queries) BuscaFuncionarioCompleto(ctx context.Context, arg BuscaFuncionarioCompletoParams) ([]BuscaFuncionarioCompletoRow, error) {
-	rows, err := q.db.Query(ctx, buscaFuncionarioCompleto, arg.TenantID, arg.IDUnidade)
+	rows, err := q.db.Query(ctx, buscaFuncionarioCompleto,
+		arg.TenantID,
+		arg.IDUnidade,
+		arg.Busca,
+		arg.Pular,
+		arg.Limite,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -147,54 +176,9 @@ func (q *Queries) BuscaFuncionarioCompleto(ctx context.Context, arg BuscaFuncion
 			&i.DepartamentoNome,
 			&i.IDUnidade,
 			&i.UnidadeNome,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const buscaFuncionarioDashbord = `-- name: BuscaFuncionarioDashbord :many
-SELECT id, nome, matricula, cpf, id_unidade
-FROM funcionario
-WHERE tenant_id = $1 
-  AND ativo = TRUE 
-  AND ($2::int IS NULL OR id_unidade = $2::int) 
-  order by nome asc
-`
-
-type BuscaFuncionarioDashbordParams struct {
-	TenantID  int32
-	IDUnidade pgtype.Int4
-}
-
-type BuscaFuncionarioDashbordRow struct {
-	ID        int32
-	Nome      string
-	Matricula int32
-	Cpf       pgtype.Text
-	IDUnidade int32
-}
-
-func (q *Queries) BuscaFuncionarioDashbord(ctx context.Context, arg BuscaFuncionarioDashbordParams) ([]BuscaFuncionarioDashbordRow, error) {
-	rows, err := q.db.Query(ctx, buscaFuncionarioDashbord, arg.TenantID, arg.IDUnidade)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []BuscaFuncionarioDashbordRow
-	for rows.Next() {
-		var i BuscaFuncionarioDashbordRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.Nome,
-			&i.Matricula,
-			&i.Cpf,
-			&i.IDUnidade,
+			&i.TotalEntregas,
+			&i.UltimaEntrega,
+			&i.TotalDevolucoes,
 		); err != nil {
 			return nil, err
 		}
@@ -378,6 +362,56 @@ func (q *Queries) DeletarFuncionario(ctx context.Context, arg DeletarFuncionario
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const resumoFuncionarios = `-- name: ResumoFuncionarios :one
+SELECT
+    COUNT(*) FILTER (WHERE ($1::text IS NULL
+      OR fn.nome ILIKE '%' || $1 || '%'
+      OR fn.matricula::text LIKE '%' || $1 || '%'
+      OR f.nome ILIKE '%' || $1 || '%'
+      OR d.nome ILIKE '%' || $1 || '%'
+      -- CPF é gravado só com dígitos: "123.456" acha "123456..."
+      OR (regexp_replace($1, '\D', '', 'g') <> ''
+          AND fn.cpf LIKE '%' || regexp_replace($1, '\D', '', 'g') || '%')))::bigint AS total,
+    COUNT(*)::bigint AS total_geral,
+    COUNT(DISTINCT fn.IdDepartamento)::bigint AS departamentos_ativos,
+    COUNT(*) FILTER (WHERE
+        EXISTS (SELECT 1 FROM entrega_epi ee WHERE ee.idfuncionario = fn.id AND ee.tenant_id = fn.tenant_id AND ee.ativo = TRUE)
+        OR EXISTS (SELECT 1 FROM devolucao dv WHERE dv.idfuncionario = fn.id AND dv.tenant_id = fn.tenant_id AND dv.ativo = TRUE)
+    )::bigint AS com_movimentacao
+FROM funcionario fn
+INNER JOIN departamento d ON fn.IdDepartamento = d.id
+INNER JOIN funcao f ON fn.IdFuncao = f.id
+WHERE fn.tenant_id = $2
+  AND fn.ativo = TRUE
+  AND ($3::int IS NULL OR fn.id_unidade = $3::int)
+`
+
+type ResumoFuncionariosParams struct {
+	Busca     pgtype.Text
+	TenantID  int32
+	IDUnidade pgtype.Int4
+}
+
+type ResumoFuncionariosRow struct {
+	Total               int64
+	TotalGeral          int64
+	DepartamentosAtivos int64
+	ComMovimentacao     int64
+}
+
+// total: o que a busca acha (para as páginas). Os cards contam todos da unidade, sem a busca.
+func (q *Queries) ResumoFuncionarios(ctx context.Context, arg ResumoFuncionariosParams) (ResumoFuncionariosRow, error) {
+	row := q.db.QueryRow(ctx, resumoFuncionarios, arg.Busca, arg.TenantID, arg.IDUnidade)
+	var i ResumoFuncionariosRow
+	err := row.Scan(
+		&i.Total,
+		&i.TotalGeral,
+		&i.DepartamentosAtivos,
+		&i.ComMovimentacao,
+	)
+	return i, err
 }
 
 const totalDeFuncionarios = `-- name: TotalDeFuncionarios :one

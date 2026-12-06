@@ -1,7 +1,9 @@
 import { api } from "./api";
 import { listar } from "./listas";
 
-export const listarEntregas = () => listar("/entregas");
+// página do back: {entregas, total, pagina, pagina_final, total_itens, total_tipos}
+export const listarEntregas = ({ pagina, quantidade, busca }) =>
+  api.get(`/entregas?${new URLSearchParams({ pagina, quantidade, ...(busca && { busca }) })}`);
 export const listarFuncionariosEntrega = () => listar("/funcionarios");
 export const listarEpisEntrega = () => listar("/epis");
 

@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
 	"time"
 
@@ -230,7 +231,7 @@ func TestFuncionarioLotacao(t *testing.T) {
 		loja2, err := unidades.Criar(ctx, model.UnidadeInserir{Nome: "Loja 2"}, tenant)
 		require.NoError(t, err)
 
-		serv := NewFuncionarioService(repository.NewFuncionarioRepository(db), repository.NewEntregaRepository(db), repository.NewEpiRepository(db), db)
+		serv := NewFuncionarioService(repository.NewFuncionarioRepository(db), db)
 
 		// sem id_unidade vai para a Principal; com id_unidade, para a escolhida
 		require.NoError(t, serv.SalvarFuncionario(ctx, model.FuncionarioInserir{
@@ -271,12 +272,13 @@ func TestFuncionarioLotacao(t *testing.T) {
 		require.NoError(t, db.QueryRow(ctx, "SELECT id_unidade FROM entrega_epi WHERE idfuncionario = $1", ana).Scan(&unidadeEntrega))
 		require.Equal(t, principal, unidadeEntrega, "a entrega antiga continua registrada na Principal")
 
-		completo, err := serv.FuncionarioCompleto(ctx, tenant, 0)
+		completo, err := serv.FuncionarioCompleto(ctx, FiltroFuncionarioCompleto{FiltroPaginacao: FiltroPaginacao{Quantidade: 100}}, tenant, 0)
 		require.NoError(t, err)
-		for _, f := range completo {
+		for _, f := range completo.Funcionarios {
 			if f.ID == ana {
 				require.Equal(t, "Loja 2", f.Unidade.Nome)
-				require.Len(t, f.Entregas, 1, "o histórico de entregas continua com ela")
+				require.EqualValues(t, 1, f.TotalEntregas, "o histórico de entregas continua com ela")
+				require.NotNil(t, f.UltimaEntrega)
 			}
 		}
 	})
@@ -301,7 +303,7 @@ func TestFuncionarioLotacao(t *testing.T) {
 		require.NoError(t, unidades.Desativar(ctx, fechada.ID, tenant))
 		principalB := principalDe(t, db, empresaB)
 
-		serv := NewFuncionarioService(repository.NewFuncionarioRepository(db), repository.NewEntregaRepository(db), repository.NewEpiRepository(db), db)
+		serv := NewFuncionarioService(repository.NewFuncionarioRepository(db), db)
 
 		for nome, id := range map[string]int32{"desativada": fechada.ID, "de outra empresa": principalB} {
 			err := serv.SalvarFuncionario(ctx, model.FuncionarioInserir{
@@ -537,7 +539,7 @@ func TestFiltroPorUnidade(t *testing.T) {
 	validade := time.Now().AddDate(3, 0, 0)
 
 	// Bruno trabalha na Loja 2; o funcionário do cenário, na Loja 1
-	funcionarios := NewFuncionarioService(repository.NewFuncionarioRepository(c.db), repository.NewEntregaRepository(c.db), repository.NewEpiRepository(c.db), c.db)
+	funcionarios := NewFuncionarioService(repository.NewFuncionarioRepository(c.db), c.db)
 	var dep, funcao int32
 	require.NoError(t, c.db.QueryRow(c.ctx, "SELECT iddepartamento, idfuncao FROM funcionario WHERE id = $1", c.funcionario).Scan(&dep, &funcao))
 	require.NoError(t, funcionarios.SalvarFuncionario(c.ctx, model.FuncionarioInserir{
@@ -581,31 +583,47 @@ func TestFiltroPorUnidade(t *testing.T) {
 		r["entradas"], r["entradas_total"] = len(ent.Entradas), int(ent.Total)
 		entr, err := c.entregas.ListaEntregas(c.ctx, FiltroEntregas{IdUnidade: unidade, Quantidade: 50}, c.tenant)
 		require.NoError(t, err)
-		r["entregas"] = len(entr.Entradas)
-		dash, err := c.entregas.BuscaEntregaDash(c.ctx, c.tenant, unidade)
+		r["entregas"], r["entregas_total"] = len(entr.Entradas), int(entr.Total)
+		for _, e := range entr.Entradas { // os itens vêm só das entregas da página
+			if len(e.Itens) > 0 {
+				r["entregas_com_itens"]++
+			}
+		}
+		var resumo struct {
+			EntregasMes         int `json:"entregas_mes"`
+			EntradasRegistradas int `json:"entradas_registradas"`
+		}
+		raw, err := c.entregas.DashboardResumo(c.ctx, c.tenant, unidade)
 		require.NoError(t, err)
-		r["entregas_dash"] = len(dash)
-		itens, err := c.entregas.BuscaItemDash(c.ctx, c.tenant, unidade)
+		require.NoError(t, json.Unmarshal(raw, &resumo))
+		r["entregas_dash"], r["entradas_dash"] = resumo.EntregasMes, resumo.EntradasRegistradas
+		var ind struct {
+			CustoPorUnidade []struct {
+				IdUnidade int32 `json:"id_unidade"`
+			} `json:"custo_por_unidade"`
+			Funcionarios []struct {
+				Total int `json:"total"`
+			} `json:"funcionarios_por_unidade"`
+		}
+		raw, err = c.entregas.DashboardIndicadores(c.ctx, c.tenant, unidade, 12)
 		require.NoError(t, err)
-		r["itens_dash"] = len(itens)
-		entDash, err := c.entradas.EntradaDashbordBusca(c.ctx, c.tenant, unidade)
-		require.NoError(t, err)
-		r["entradas_dash"] = len(entDash)
+		require.NoError(t, json.Unmarshal(raw, &ind))
+		r["unidades_com_custo"] = len(ind.CustoPorUnidade)
+		for _, f := range ind.Funcionarios {
+			r["funcionarios_dash"] += f.Total
+		}
 		dev, err := c.devolucoes.ListarDevolucoes(c.ctx, c.tenant, unidade)
 		require.NoError(t, err)
 		r["devolucoes"] = len(dev)
-		fdash, err := funcionarios.FuncionariosDashbord(c.ctx, c.tenant, unidade)
+		fcomp, err := funcionarios.FuncionarioCompleto(c.ctx, FiltroFuncionarioCompleto{FiltroPaginacao: pag}, c.tenant, unidade)
 		require.NoError(t, err)
-		r["funcionarios_dash"] = len(fdash)
-		fcomp, err := funcionarios.FuncionarioCompleto(c.ctx, c.tenant, unidade)
-		require.NoError(t, err)
-		r["funcionarios"] = len(fcomp)
+		r["funcionarios"], r["funcionarios_total"] = len(fcomp.Funcionarios), int(fcomp.TotalGeral)
 		flist, err := funcionarios.ListaTodosFuncionarios(c.ctx, FiltroFuncionario{IdUnidade: unidade, FiltroPaginacao: pag}, c.tenant)
 		require.NoError(t, err)
 		r["funcionarios_lista"] = len(flist.Funcionarios)
 		return r
 	}
-	um := map[string]int{"entradas": 1, "entradas_total": 1, "entregas": 1, "entregas_dash": 1, "itens_dash": 1, "entradas_dash": 1, "funcionarios_dash": 1, "funcionarios": 1, "funcionarios_lista": 1}
+	um := map[string]int{"entradas": 1, "entradas_total": 1, "entregas": 1, "entregas_total": 1, "entregas_com_itens": 1, "entregas_dash": 1, "unidades_com_custo": 1, "entradas_dash": 1, "funcionarios_dash": 1, "funcionarios": 1, "funcionarios_total": 1, "funcionarios_lista": 1}
 	l1Esperado := map[string]int{"devolucoes": 1}
 	l2Esperado := map[string]int{"devolucoes": 0}
 	todasEsperado := map[string]int{"devolucoes": 1}

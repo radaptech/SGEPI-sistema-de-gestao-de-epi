@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from "react";
 import { toast } from "react-toastify";
 import { Users, PenLine, Trash2, UserSearch, Building2, Briefcase } from "lucide-react";
 import { api } from "../../services/api";
+import { listar } from "../../services/listas";
 import Selecao from "../../components/Selecao";
 import Paginacao, { usePaginacao, PAGINACAO_SOLTA } from "../../components/Paginacao";
 import ModalFuncionario from "./ModalFuncionario";
@@ -54,15 +55,15 @@ export default function AbaFuncionarios() {
     try {
       setCarregando(true);
       const [respFunc, respDepto, respFuncs, respUnidades] = await Promise.all([
-        api.get("/funcionarios"),
-        api.get("/departamentos"),
-        api.get("/funcoes"),
+        listar("/funcionarios"),
+        listar("/departamentos"),
+        listar("/funcoes"),
         api.get("/unidades"),
       ]);
-      setFuncionarios(respFunc.funcionarios ?? []);
+      setFuncionarios(respFunc);
       setUnidades(respUnidades ?? []);
-      setDepartamentos(respDepto?.departamentos || []);
-      setFuncoes(respFuncs?.funcoes || []);
+      setDepartamentos(respDepto);
+      setFuncoes(respFuncs);
     } catch {
       // o api.js já mostrou o erro
     } finally {

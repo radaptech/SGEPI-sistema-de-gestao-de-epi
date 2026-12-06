@@ -277,6 +277,10 @@ O CA do EPI é comparado com a `caepi` só pelos dígitos e sem zero à esquerda
   (`ErrCaVencido`). `VENCIDO` na base não bloqueia sozinho, porque o arquivo pode estar desatualizado
   e a renovação ainda não ter entrado. O que vale nesse caso é a data.
 - `/epis-dashbord` devolve `situacao_ca`, e o card "CA Vencendo" mostra os cancelados e suspensos.
+- **Consulta de CA pública** (`internal/consultaca`): `GET /ca`, `/ca/:numero` e `/ca/sitemap*.xml`, sem login,
+  em HTML montado no servidor (`html/template`, templates e CSS embutidos) para o Google indexar uma página por CA,
+  com chamada para o SGEPI. O endereço oficial é `ca.radaptech.com.br` (canonical e sitemap); a mesma rota
+  responde em qualquer subdomínio, e a raiz de `ca.` redireciona para `/ca`. O subdomínio `ca` é reservado.
 
 Nada no código agenda o comando. Em produção ele precisa de um cron no Railway, igual ao backup.
 

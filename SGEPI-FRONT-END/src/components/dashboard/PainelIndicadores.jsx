@@ -3,8 +3,7 @@ import { ArrowDownRight, ArrowUpRight } from "lucide-react";
 import DashboardCard from "../DashboardCard";
 import GraficoColunas from "./GraficoColunas";
 import BarrasRanking from "./BarrasRanking";
-import { listar } from "../../services/listas";
-import { normalizarFuncionario } from "../../utils/funcionarios";
+import { api } from "../../services/api";
 import { calcularIndicadores, indicadoresPorUnidade } from "../../utils/indicadores";
 import { unidadeAtual } from "../../services/unidadeAtual";
 import { formatarMoeda } from "../../utils/dashboardFormatters";
@@ -57,15 +56,22 @@ export default function PainelIndicadores({ dados }) {
       return 12;
     }
   });
-  const [departamentoPorFuncionario, setDepartamentoPorFuncionario] = useState({});
+  // somas do período, feitas no back; troca de período = nova consulta
+  const [servidor, setServidor] = useState({});
+  const [carregandoServidor, setCarregandoServidor] = useState(true);
 
   useEffect(() => {
-    listar("/funcionarios").then((lista) =>
-      setDepartamentoPorFuncionario(
-        Object.fromEntries(lista.map(normalizarFuncionario).map((f) => [f.id, f.departamentoNome]))
-      )
-    );
-  }, []);
+    let atual = true;
+    setCarregandoServidor(true);
+    api
+      .get(`/dashboard-indicadores?meses=${meses}`)
+      .then((resp) => atual && setServidor(resp ?? {}))
+      .catch(() => atual && setServidor({})) // o api.js já mostrou o erro
+      .finally(() => atual && setCarregandoServidor(false));
+    return () => {
+      atual = false;
+    };
+  }, [meses]);
 
   const escolherPeriodo = (m) => {
     setMeses(m);
@@ -76,29 +82,25 @@ export default function PainelIndicadores({ dados }) {
 
   const ind = useMemo(
     () =>
-      calcularIndicadores({
-        entregas: dados.entregas,
-        itensEntregues: dados.itensEntregues,
-        entradas: dados.entradas,
-        epis: dados.epis,
-        funcionarios: dados.funcionarios,
-        faltasKit: dados.faltasKit,
-        departamentoPorFuncionario,
-        meses,
-      }),
-    [dados, departamentoPorFuncionario, meses]
+      calcularIndicadores({ servidor, epis: dados.epis, faltasKit: dados.faltasKit, meses }),
+    [servidor, dados.epis, dados.faltasKit, meses]
   );
 
   // visão da rede: só em "Todas as unidades", com 2 ou mais (em uma loja, as listas já vêm só dela)
   const porUnidade = useMemo(
     () =>
       (dados.unidades ?? []).length >= 2 && !unidadeAtual()
-        ? indicadoresPorUnidade({ ...dados, meses })
+        ? indicadoresPorUnidade({
+            unidades: dados.unidades,
+            servidor,
+            faltasKit: dados.faltasKit,
+            estoqueBaixo: dados.alertasDetalhados,
+          })
         : [],
-    [dados, meses]
+    [dados, servidor]
   );
 
-  const carregando = dados.carregandoResumo;
+  const carregando = dados.carregandoResumo || carregandoServidor;
   const base = ind.mesAnteriorAteHoje;
   const subiu = ind.mesAtual.custo > base.custo;
   const Seta = subiu ? ArrowUpRight : ArrowDownRight;

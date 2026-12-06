@@ -20,7 +20,7 @@ function respostas(unidades) {
         "/departamentos": { departamentos: [funcao.departamento] },
         "/funcoes": { funcoes: [funcao] },
         "/unidades": unidades,
-      }[rota]
+      }[rota.split("?")[0]]
     )
   );
 }

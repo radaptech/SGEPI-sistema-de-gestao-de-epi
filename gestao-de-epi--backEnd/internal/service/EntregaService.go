@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -33,9 +34,6 @@ type EntregaRepository interface {
 	ListarEpisCaVencido(ctx context.Context, qtx *repository.Queries, args repository.ListarEpisCaVencidoParams) ([]repository.ListarEpisCaVencidoRow, error)
 	ListarEpisEntreguesCancelados(ctx context.Context, qtx *repository.Queries, arg repository.ListarItensEntregueCanceladosParams) ([]repository.ListarItensEntregueCanceladosRow, error)
 	ListasEntregasPorMatricula(ctx context.Context, args repository.ListarHistoricoEntregasPorMatriculaParams) ([]repository.ListarHistoricoEntregasPorMatriculaRow, error)
-	BuscaEntregaDashbord(ctx context.Context, tenant, unidade int32) ([]repository.EntregaDashbordRow, error)
-	BuscaEntregaItensDashbord(ctx context.Context, tenant, unidade int32) ([]repository.EntregaItensDashbordRow, error)
-	BuscaTodasEntregasDoTenant(ctx context.Context, tenantId int32) ([]repository.BuscaTodasEntregasDoTenantRow, error)
 	ListarTrocasPendentes(ctx context.Context, args repository.ListarTrocasPendentesParams) ([]repository.ListarTrocasPendentesRow, error)
 	ListarFaltasKit(ctx context.Context, tenantId, unidade int32) ([]repository.ListarFaltasKitRow, error)
 }
@@ -207,6 +205,7 @@ type FiltroEntregas struct {
 	IdUnidade     int32          `form:"id_unidade"`
 	DataInicio    configs.DataBr `form:"dataInicio"`
 	DataFim       configs.DataBr `form:"dataFim"`
+	Busca         string         `form:"busca"`
 	Pagina        int32          `form:"pagina"`
 	Quantidade    int32          `form:"quantidade"`
 }
@@ -216,37 +215,53 @@ type EntregaPaginada struct {
 	Total       int64              `json:"total"`
 	Pagina      int32              `json:"pagina"`
 	PaginaFinal int32              `json:"pagina_final"`
+	// cards da tela, sobre todas as entregas do filtro (não só as da página).
+	// Só vêm na página 1 (somar o histórico custa): nas outras saem 0, o front mantém os da 1ª.
+	TotalItens int64 `json:"total_itens"`
+	TotalTipos int64 `json:"total_tipos"`
 }
 
 // ListaEntregas: Busca paginada para a tela principal
 func (e *EntregaService) ListaEntregas(ctx context.Context, f FiltroEntregas, tenantId int32) (EntregaPaginada, error) {
-	limit := f.Quantidade
-	if limit <= 0 {
-		limit = 10
+	if f.Quantidade <= 0 {
+		f.Quantidade = 10 // o Paginacao cairia em 1
 	}
-	paginaAtual := f.Pagina
-	if paginaAtual <= 0 {
-		paginaAtual = 1
-	}
-	offset := (paginaAtual - 1) * limit
+	pag := Paginacao(FiltroPaginacao{Pagina: f.Pagina, Quantidade: f.Quantidade}) // máx. 100
+	limit, paginaAtual := pag.Limit, pag.PaginaAtual
 
-	entregas, err := e.repo.ListarEntregas(ctx, repository.ListarEntregasParams{
-		Limit:         limit,
-		Offset:        offset,
+	filtro := repository.ResumoEntregasParams{
 		Canceladas:    f.Canceladas,
 		IDEntrega:     pgtype.Int4{Int32: f.EntregaID, Valid: f.EntregaID > 0},
 		Idfuncionario: pgtype.Int4{Int32: f.FuncionarioId, Valid: f.FuncionarioId > 0},
 		IDUnidade:     pgtype.Int4{Int32: f.IdUnidade, Valid: f.IdUnidade > 0},
+		DataInicio:    pgtype.Date{Time: f.DataInicio.Time(), Valid: !f.DataInicio.IsZero()},
+		DataFim:       pgtype.Date{Time: f.DataFim.Time(), Valid: !f.DataFim.IsZero()},
+		Busca:         pgtype.Text{String: strings.TrimSpace(f.Busca), Valid: strings.TrimSpace(f.Busca) != ""},
 		TenantID:      tenantId,
+		ComCards:      paginaAtual == 1,
+	}
+	entregas, err := e.repo.ListarEntregas(ctx, repository.ListarEntregasParams{
+		Limit: limit, Offset: pag.Offset,
+		Canceladas: filtro.Canceladas, IDEntrega: filtro.IDEntrega, Idfuncionario: filtro.Idfuncionario,
+		IDUnidade: filtro.IDUnidade, DataInicio: filtro.DataInicio, DataFim: filtro.DataFim,
+		Busca: filtro.Busca, TenantID: filtro.TenantID,
 	})
 	if err != nil {
 		return EntregaPaginada{}, err
 	}
+	resumo, err := e.queries.ResumoEntregas(ctx, filtro)
+	if err != nil {
+		return EntregaPaginada{}, err
+	}
 
-	// Busca todos os itens para evitar N+1 queries
+	// Itens só das entregas desta página, numa query (evita N+1 sem trazer o tenant inteiro)
+	ids := make([]int32, len(entregas))
+	for i, ent := range entregas {
+		ids[i] = ent.EntregaID
+	}
 	todosItens, err := e.queries.BuscarTodosItensEntrega(ctx, repository.BuscarTodosItensEntregaParams{
-		TenantID:  tenantId,
-		IDEntrega: 0,
+		TenantID:   tenantId,
+		IdsEntrega: ids,
 	})
 	if err != nil {
 		return EntregaPaginada{}, err
@@ -290,14 +305,10 @@ func (e *EntregaService) ListaEntregas(ctx context.Context, f FiltroEntregas, te
 		})
 	}
 
-	var total int64
-	if len(entregas) > 0 {
-		total = entregas[0].TotalGeral
-	}
-
 	return EntregaPaginada{
-		Entradas: dto, Total: total, Pagina: paginaAtual,
-		PaginaFinal: int32(math.Ceil(float64(total) / float64(limit))),
+		Entradas: dto, Total: resumo.Total, Pagina: paginaAtual,
+		PaginaFinal: int32(math.Ceil(float64(resumo.Total) / float64(limit))),
+		TotalItens:  resumo.TotalItens, TotalTipos: resumo.TotalTipos,
 	}, nil
 }
 
@@ -443,45 +454,28 @@ func (e *EntregaService) ListarFaltasKit(ctx context.Context, tenantId, unidade 
 	dto := make([]model.FaltaKitDto, 0, len(faltas))
 	for _, f := range faltas {
 		dto = append(dto, model.FaltaKitDto{
-			FuncionarioId: f.FuncionarioID, FuncionarioNome: f.FuncionarioNome, Matricula: f.Matricula,
+			FuncionarioId: f.FuncionarioID, FuncionarioNome: f.FuncionarioNome, Matricula: f.Matricula, IdUnidade: f.IDUnidade,
 			FuncaoNome: f.FuncaoNome, EpiId: f.EpiID, EpiNome: f.EpiNome, Exigido: f.Exigido, EmPosse: f.EmPosse,
 		})
 	}
 	return dto, nil
 }
 
-// Funções de Dashboard
-func (e *EntregaService) BuscaEntregaDash(ctx context.Context, tenantId, unidade int32) ([]model.EntregaDashbord, error) {
-	entregas, err := e.repo.BuscaEntregaDashbord(ctx, tenantId, unidade)
-	if err != nil {
-		return []model.EntregaDashbord{}, err
-	}
-
-	dto := make([]model.EntregaDashbord, 0, len(entregas))
-	for _, ee := range entregas {
-		dto = append(dto, model.EntregaDashbord{
-			Id: ee.ID, IdFuncionario: ee.Idfuncionario,
-			Data_entrega: *configs.NewDataBrPtr(ee.DataEntrega.Time),
-			Assinatura:   ee.Assinatura, TokenValidacao: ee.TokenValidacao.String, IdUnidade: ee.IDUnidade,
-		})
-	}
-	return dto, nil
+// DashboardResumo: cards e detalhes da aba Pendências, já somados no banco. Devolve o JSON pronto
+// (ver database/queries/Dashboard.sql).
+func (e *EntregaService) DashboardResumo(ctx context.Context, tenantId, unidade int32) (json.RawMessage, error) {
+	resumo, err := e.queries.DashboardResumo(ctx, repository.DashboardResumoParams{
+		TenantID: tenantId, IDUnidade: pgtype.Int4{Int32: unidade, Valid: unidade > 0},
+	})
+	return json.RawMessage(resumo), err
 }
 
-func (e *EntregaService) BuscaItemDash(ctx context.Context, tenantID, unidade int32) ([]model.EntregaItensDashBord, error) {
-	itens, err := e.repo.BuscaEntregaItensDashbord(ctx, tenantID, unidade)
-	if err != nil {
-		return []model.EntregaItensDashBord{}, err
-	}
-
-	dto := make([]model.EntregaItensDashBord, 0, len(itens))
-	for _, i := range itens {
-		dto = append(dto, model.EntregaItensDashBord{
-			Id: i.ID, IdEntregaCabecalho: i.IDEntregaCabecalho,
-			IdEpi: i.IDEpi, IdTamanho: i.IDTamanho, Quantidade: i.Quantidade,
-		})
-	}
-	return dto, nil
+// DashboardIndicadores: custo, entregas e rankings dos últimos `meses` meses (aba Indicadores)
+func (e *EntregaService) DashboardIndicadores(ctx context.Context, tenantId, unidade int32, meses int) (json.RawMessage, error) {
+	indicadores, err := e.queries.DashboardIndicadores(ctx, repository.DashboardIndicadoresParams{
+		TenantID: tenantId, IDUnidade: pgtype.Int4{Int32: unidade, Valid: unidade > 0}, Meses: int32(meses),
+	})
+	return json.RawMessage(indicadores), err
 }
 
 // unidadeDaOperacao decide de qual unidade sai (ou para qual volta) o estoque:

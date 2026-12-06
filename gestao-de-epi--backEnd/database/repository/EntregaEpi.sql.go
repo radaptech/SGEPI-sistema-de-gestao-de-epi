@@ -84,48 +84,6 @@ func (q *Queries) AddItemEntregue(ctx context.Context, arg AddItemEntregueParams
 	return i, err
 }
 
-const buscaTodasEntregasDoTenant = `-- name: BuscaTodasEntregasDoTenant :many
-SELECT 
-    id, 
-    IdFuncionario,
-    data_entrega, 
-    assinatura
-FROM entrega_epi
-WHERE tenant_id = $1 AND ativo = TRUE
-`
-
-type BuscaTodasEntregasDoTenantRow struct {
-	ID            int32
-	Idfuncionario int32
-	DataEntrega   pgtype.Date
-	Assinatura    string
-}
-
-func (q *Queries) BuscaTodasEntregasDoTenant(ctx context.Context, tenantID int32) ([]BuscaTodasEntregasDoTenantRow, error) {
-	rows, err := q.db.Query(ctx, buscaTodasEntregasDoTenant, tenantID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []BuscaTodasEntregasDoTenantRow
-	for rows.Next() {
-		var i BuscaTodasEntregasDoTenantRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.Idfuncionario,
-			&i.DataEntrega,
-			&i.Assinatura,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const buscarTodosItensEntrega = `-- name: BuscarTodosItensEntrega :many
 SELECT 
     i.id_entrega_cabecalho as entrega_id, i.id as item_id, i.quantidade,
@@ -138,13 +96,13 @@ INNER JOIN tipo_protecao tp ON e.idtipoprotecao = tp.id
 INNER JOIN tamanho t ON i.id_tamanho = t.id
 WHERE 
     i.tenant_id = $1 
-    AND ($2::int = 0 OR i.id_entrega_cabecalho = $2)
+    AND i.id_entrega_cabecalho = ANY($2::int[])
     AND i.ativo = TRUE
 `
 
 type BuscarTodosItensEntregaParams struct {
-	TenantID  int32
-	IDEntrega int32
+	TenantID   int32
+	IdsEntrega []int32
 }
 
 type BuscarTodosItensEntregaRow struct {
@@ -164,7 +122,7 @@ type BuscarTodosItensEntregaRow struct {
 }
 
 func (q *Queries) BuscarTodosItensEntrega(ctx context.Context, arg BuscarTodosItensEntregaParams) ([]BuscarTodosItensEntregaRow, error) {
-	rows, err := q.db.Query(ctx, buscarTodosItensEntrega, arg.TenantID, arg.IDEntrega)
+	rows, err := q.db.Query(ctx, buscarTodosItensEntrega, arg.TenantID, arg.IdsEntrega)
 	if err != nil {
 		return nil, err
 	}
@@ -283,113 +241,12 @@ func (q *Queries) CancelarEntrega(ctx context.Context, arg CancelarEntregaParams
 	return id, err
 }
 
-const entregaDashbord = `-- name: EntregaDashbord :many
-SELECT
-    id, IdFuncionario, data_entrega,
-    assinatura, token_validacao, id_unidade
-FROM entrega_epi
-WHERE tenant_id = $1 AND ativo = TRUE
-  AND ($2::int IS NULL OR id_unidade = $2::int)
-`
-
-type EntregaDashbordParams struct {
-	TenantID  int32
-	IDUnidade pgtype.Int4
-}
-
-type EntregaDashbordRow struct {
-	ID             int32
-	Idfuncionario  int32
-	DataEntrega    pgtype.Date
-	Assinatura     string
-	TokenValidacao pgtype.Text
-	IDUnidade      int32
-}
-
-func (q *Queries) EntregaDashbord(ctx context.Context, arg EntregaDashbordParams) ([]EntregaDashbordRow, error) {
-	rows, err := q.db.Query(ctx, entregaDashbord, arg.TenantID, arg.IDUnidade)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []EntregaDashbordRow
-	for rows.Next() {
-		var i EntregaDashbordRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.Idfuncionario,
-			&i.DataEntrega,
-			&i.Assinatura,
-			&i.TokenValidacao,
-			&i.IDUnidade,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const entregaItensDashbord = `-- name: EntregaItensDashbord :many
-SELECT
-    id, id_entrega_cabecalho, id_epi, id_tamanho, quantidade
-FROM epis_entregues ie
-WHERE ie.tenant_id = $1 AND ie.ativo = TRUE
-  AND ($2::int IS NULL OR EXISTS (
-      SELECT 1 FROM entrega_epi ee
-      WHERE ee.id = ie.id_entrega_cabecalho AND ee.tenant_id = ie.tenant_id AND ee.id_unidade = $2::int
-  ))
-`
-
-type EntregaItensDashbordParams struct {
-	TenantID  int32
-	IDUnidade pgtype.Int4
-}
-
-type EntregaItensDashbordRow struct {
-	ID                 int32
-	IDEntregaCabecalho int32
-	IDEpi              int32
-	IDTamanho          int32
-	Quantidade         int32
-}
-
-func (q *Queries) EntregaItensDashbord(ctx context.Context, arg EntregaItensDashbordParams) ([]EntregaItensDashbordRow, error) {
-	rows, err := q.db.Query(ctx, entregaItensDashbord, arg.TenantID, arg.IDUnidade)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []EntregaItensDashbordRow
-	for rows.Next() {
-		var i EntregaItensDashbordRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.IDEntregaCabecalho,
-			&i.IDEpi,
-			&i.IDTamanho,
-			&i.Quantidade,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listarEntregas = `-- name: ListarEntregas :many
 SELECT 
     ee.id as entrega_id, ee.data_entrega, ee.assinatura, ee.token_validacao, ee.id_usuario_entrega,    
     f.id as func_id, f.nome as func_nome, f.matricula,
     d.id as dep_id, d.nome as dep_nome,
-    ff.id as funcao_id, ff.nome as funcao_nome,
-    COUNT(*) OVER() as total_geral
+    ff.id as funcao_id, ff.nome as funcao_nome
 FROM entrega_epi ee
 INNER JOIN funcionario f ON ee.idfuncionario = f.id
 INNER JOIN departamento d ON f.iddepartamento = d.id
@@ -403,7 +260,21 @@ WHERE
     AND ($5::int IS NULL OR ee.id = $5)
     AND ($6::int IS NULL OR ee.idfuncionario = $6)
     AND ($7::int IS NULL OR ee.id_unidade = $7::int)
-ORDER BY ee.data_entrega DESC
+    AND ($8::date IS NULL OR ee.data_entrega >= $8::date)
+    AND ($9::date IS NULL OR ee.data_entrega <= $9::date)
+    -- busca da tela: funcionário (nome/matrícula), código de validação ou nome de um EPI entregue
+    AND ($10::text IS NULL
+        OR f.nome ILIKE '%' || $10 || '%'
+        OR f.matricula::text LIKE '%' || $10 || '%'
+        OR ee.token_validacao ILIKE '%' || $10 || '%'
+        -- IN, não EXISTS correlacionado: os EPIs que batem com a busca saem uma vez só
+        OR ee.id IN (
+            SELECT ie.id_entrega_cabecalho FROM epis_entregues ie
+            WHERE ie.tenant_id = $3 AND ie.ativo = TRUE
+              AND ie.id_epi IN (SELECT ep.id FROM epi ep WHERE ep.tenant_id = $3
+                                  AND ep.nome ILIKE '%' || $10 || '%')
+        ))
+ORDER BY ee.data_entrega DESC, ee.id DESC -- id desempata: sem ele o OFFSET repete/pula entregas do mesmo dia
 LIMIT $1 OFFSET $2
 `
 
@@ -415,6 +286,9 @@ type ListarEntregasParams struct {
 	IDEntrega     pgtype.Int4
 	Idfuncionario pgtype.Int4
 	IDUnidade     pgtype.Int4
+	DataInicio    pgtype.Date
+	DataFim       pgtype.Date
+	Busca         pgtype.Text
 }
 
 type ListarEntregasRow struct {
@@ -430,7 +304,6 @@ type ListarEntregasRow struct {
 	DepNome          string
 	FuncaoID         int32
 	FuncaoNome       string
-	TotalGeral       int64
 }
 
 func (q *Queries) ListarEntregas(ctx context.Context, arg ListarEntregasParams) ([]ListarEntregasRow, error) {
@@ -442,6 +315,9 @@ func (q *Queries) ListarEntregas(ctx context.Context, arg ListarEntregasParams) 
 		arg.IDEntrega,
 		arg.Idfuncionario,
 		arg.IDUnidade,
+		arg.DataInicio,
+		arg.DataFim,
+		arg.Busca,
 	)
 	if err != nil {
 		return nil, err
@@ -463,7 +339,6 @@ func (q *Queries) ListarEntregas(ctx context.Context, arg ListarEntregasParams) 
 			&i.DepNome,
 			&i.FuncaoID,
 			&i.FuncaoNome,
-			&i.TotalGeral,
 		); err != nil {
 			return nil, err
 		}
@@ -489,7 +364,7 @@ WITH entregue AS (
     GROUP BY d.idfuncionario, d.idepi
 )
 SELECT
-    f.id AS funcionario_id, f.nome AS funcionario_nome, f.matricula,
+    f.id AS funcionario_id, f.nome AS funcionario_nome, f.matricula, f.id_unidade,
     fn.nome AS funcao_nome,
     e.id AS epi_id, e.nome AS epi_nome,
     fe.quantidade AS exigido,
@@ -516,6 +391,7 @@ type ListarFaltasKitRow struct {
 	FuncionarioID   int32
 	FuncionarioNome string
 	Matricula       int32
+	IDUnidade       int32
 	FuncaoNome      string
 	EpiID           int32
 	EpiNome         string
@@ -538,6 +414,7 @@ func (q *Queries) ListarFaltasKit(ctx context.Context, arg ListarFaltasKitParams
 			&i.FuncionarioID,
 			&i.FuncionarioNome,
 			&i.Matricula,
+			&i.IDUnidade,
 			&i.FuncaoNome,
 			&i.EpiID,
 			&i.EpiNome,
@@ -773,4 +650,87 @@ func (q *Queries) ListarTrocasPendentes(ctx context.Context, arg ListarTrocasPen
 		return nil, err
 	}
 	return items, nil
+}
+
+const resumoEntregas = `-- name: ResumoEntregas :one
+WITH filtradas AS (
+    SELECT ee.id FROM entrega_epi ee
+    INNER JOIN funcionario f ON ee.idfuncionario = f.id
+    WHERE
+    ee.tenant_id = $2
+    AND (
+        ($3::boolean IS FALSE AND ee.cancelada_em IS NULL) OR
+        ($3::boolean IS TRUE AND ee.cancelada_em IS NOT NULL)
+    )
+    AND ($4::int IS NULL OR ee.id = $4)
+    AND ($5::int IS NULL OR ee.idfuncionario = $5)
+    AND ($6::int IS NULL OR ee.id_unidade = $6::int)
+    AND ($7::date IS NULL OR ee.data_entrega >= $7::date)
+    AND ($8::date IS NULL OR ee.data_entrega <= $8::date)
+    -- busca da tela: funcionário (nome/matrícula), código de validação ou nome de um EPI entregue
+    AND ($9::text IS NULL
+        OR f.nome ILIKE '%' || $9 || '%'
+        OR f.matricula::text LIKE '%' || $9 || '%'
+        OR ee.token_validacao ILIKE '%' || $9 || '%'
+        -- IN, não EXISTS correlacionado: os EPIs que batem com a busca saem uma vez só
+        OR ee.id IN (
+            SELECT ie.id_entrega_cabecalho FROM epis_entregues ie
+            WHERE ie.tenant_id = $2 AND ie.ativo = TRUE
+              AND ie.id_epi IN (SELECT ep.id FROM epi ep WHERE ep.tenant_id = $2
+                                  AND ep.nome ILIKE '%' || $9 || '%')
+        ))
+)
+SELECT
+    (SELECT COUNT(*) FROM filtradas)::bigint AS total,
+    COALESCE(SUM(t.quantidade), 0)::bigint AS total_itens,
+    COUNT(t.quantidade)::bigint AS total_tipos
+FROM (
+    SELECT SUM(i.quantidade) AS quantidade
+    FROM epis_entregues i
+    INNER JOIN filtradas fl ON fl.id = i.id_entrega_cabecalho
+    WHERE $1::boolean AND i.tenant_id = $2 AND i.ativo = TRUE
+    GROUP BY i.id_epi, i.id_tamanho
+) t
+`
+
+type ResumoEntregasParams struct {
+	ComCards      bool
+	TenantID      int32
+	Canceladas    bool
+	IDEntrega     pgtype.Int4
+	Idfuncionario pgtype.Int4
+	IDUnidade     pgtype.Int4
+	DataInicio    pgtype.Date
+	DataFim       pgtype.Date
+	Busca         pgtype.Text
+}
+
+type ResumoEntregasRow struct {
+	Total      int64
+	TotalItens int64
+	TotalTipos int64
+}
+
+// Total e números dos cards da listagem acima, com os mesmos filtros. Fica à parte porque o
+// COUNT(*) OVER() obrigava a montar o join de todas as entregas a cada página.
+// uma linha por EPI+tamanho: a soma dá os itens e a contagem dá os tipos, numa passada só
+// (COUNT(DISTINCT) ordenava em disco). JOIN e não IN: com IN o plano virava um loop por entrega.
+// com_cards = false pula a soma (~70 ms com 120 mil itens): o service só pede na 1ª página,
+// as outras precisam só do total. ponytail: a 1ª página ainda soma o histórico do filtro inteiro;
+// se pesar, guardar os totais por dia.
+func (q *Queries) ResumoEntregas(ctx context.Context, arg ResumoEntregasParams) (ResumoEntregasRow, error) {
+	row := q.db.QueryRow(ctx, resumoEntregas,
+		arg.ComCards,
+		arg.TenantID,
+		arg.Canceladas,
+		arg.IDEntrega,
+		arg.Idfuncionario,
+		arg.IDUnidade,
+		arg.DataInicio,
+		arg.DataFim,
+		arg.Busca,
+	)
+	var i ResumoEntregasRow
+	err := row.Scan(&i.Total, &i.TotalItens, &i.TotalTipos)
+	return i, err
 }

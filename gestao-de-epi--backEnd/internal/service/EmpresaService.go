@@ -46,6 +46,7 @@ var subdominiosReservados = map[string]bool{
 	"www": true, "api": true, "app": true, "admin": true, "painel": true, "homolog": true,
 	"homologacao": true, "staging": true, "dev": true, "status": true, "mail": true,
 	"email": true, "smtp": true, "suporte": true, "docs": true, "blog": true, "traefik": true,
+	"ca": true, // consulta de CA pública
 }
 
 func (e *EmpresaService) Salvar(ctx context.Context, model model.EmpresaInserir) error {

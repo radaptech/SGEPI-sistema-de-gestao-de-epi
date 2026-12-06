@@ -7,8 +7,6 @@ function DashboardModals({
   modalAberto, 
   fecharModal,
   aoSalvar,
-  epis,
-  funcionarios,
 }) {
   return (
     <>
@@ -23,8 +21,6 @@ function DashboardModals({
         <ModalEntrega
           onClose={fecharModal}
           onSalvar={aoSalvar}
-          epis={epis}
-          funcionarios={funcionarios}
         />
       )}
 

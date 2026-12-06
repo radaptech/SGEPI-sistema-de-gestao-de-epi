@@ -1,111 +1,78 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { temPermissao } from "../utils/permissoes";
 
 import { listarEntregas } from "../services/entregaService";
 import { normalizarEntrega } from "../utils/entregaNormalizers";
 
-function totalItensDaLista(lista) {
-  return lista.reduce((acc, ent) => acc + (ent.itens?.reduce((s, i) => s + Number(i.quantidade || 0), 0) || 0), 0);
-}
+const ITENS_POR_PAGINA = 6;
 
-function totalTiposDaLista(lista) {
-  const tipos = new Set();
-  lista.forEach(ent => ent.itens?.forEach(i => tipos.add(`${i.epiNome}::${i.tamanhoNome}`)));
-  return tipos.size;
-}
-
-// --- HOOK PRINCIPAL ---
+// Busca, página e os números dos cards vêm do back (/entregas paginado): a tela não baixa
+// mais todas as entregas do tenant.
 export function useEntregas({ usuarioLogado }) {
-  const [entregas, setEntregas] = useState([]);
+  const [entregasVisiveis, setEntregasVisiveis] = useState([]);
+  const [estatisticasTela, setEstatisticasTela] = useState({ totalEntregas: 0, totalItens: 0, totalTipos: 0 });
+  const [totalPaginas, setTotalPaginas] = useState(1);
 
-  const [busca, setBusca] = useState("");
-  const [dataInicio, setDataInicio] = useState("");
-  const [dataFim, setDataFim] = useState("");
+  const [busca, setBuscaDigitada] = useState("");
+  const [buscaAplicada, setBuscaAplicada] = useState("");
   const [paginaAtual, setPaginaAtual] = useState(1);
   const [carregando, setCarregando] = useState(true);
   const [erroTela, setErroTela] = useState("");
+  const [recarregar, setRecarregar] = useState(0);
 
   const [modalAberto, setModalAberto] = useState(false);
-  const itensPorPagina = 6;
 
-  const podeVisualizar = !usuarioLogado 
-    ? true 
+  const podeVisualizar = !usuarioLogado
+    ? true
     : temPermissao(usuarioLogado, "visualizar_entregas") || temPermissao(usuarioLogado, "visualizar_estoque");
-  
+
   const perfilUsuario = usuarioLogado?.role;
   const podeCadastrar = !usuarioLogado ? true : perfilUsuario === "admin" || perfilUsuario === "gerente";
 
-  const carregarDados = async () => {
-    setCarregando(true);
-    setErroTela("");
-    try {
-      setEntregas((await listarEntregas()).map(normalizarEntrega));
-    } catch (erro) {
-      console.error("Erro ao carregar dados:", erro);
-      setErroTela("Não foi possível carregar os dados. Verifique a conexão.");
-    } finally {
-      setCarregando(false);
-    }
-  };
-
-  useEffect(() => { carregarDados(); }, []);
-
-  const entregasFiltradas = useMemo(() => {
-    const termo = busca.toLowerCase().trim();
-    const filtradas = entregas.filter((ent) => {
-      const matchTexto = !termo || 
-        (ent.funcionario?.nome || "").toLowerCase().includes(termo) ||
-        String(ent.funcionario.matricula).includes(termo) ||
-        (ent.tokenValidacao || "").toLowerCase().includes(termo) ||
-        ent.itens.some(i => i.epiNome.toLowerCase().includes(termo));
-
-      // Conversão a data "DD/MM/YYYY" do JSON para "YYYY-MM-DD" para o filtro funcionar
-      let dataComparacao = ent.dataEntrega;
-      if (dataComparacao && dataComparacao.includes("/")) {
-          const partes = dataComparacao.split("/");
-          if (partes.length === 3) dataComparacao = `${partes[2]}-${partes[1]}-${partes[0]}`;
-      }
-
-      const matchData = (!dataInicio || dataComparacao >= dataInicio) && (!dataFim || dataComparacao <= dataFim);
-
-      return matchTexto && matchData;
-    }).sort((a, b) => {
-      // Ordenação corrigida e blindada contra dados nulos
-      const dataA = String(a.dataEntrega || "").split("/").reverse().join("");
-      const dataB = String(b.dataEntrega || "").split("/").reverse().join("");
-      
-      if (dataA !== dataB) return dataB.localeCompare(dataA);
-      return Number(b.id || 0) - Number(a.id || 0);
-    });
-
-    return filtradas;
-  }, [entregas, busca, dataInicio, dataFim]);
-
-  const estatisticasTela = useMemo(() => {
-    return {
-      totalEntregas: entregasFiltradas.length,
-      totalItens: totalItensDaLista(entregasFiltradas),
-      totalTipos: totalTiposDaLista(entregasFiltradas),
-    };
-  }, [entregasFiltradas]);
-
-  const totalPaginas = Math.max(1, Math.ceil(entregasFiltradas.length / itensPorPagina));
-  const entregasVisiveis = entregasFiltradas.slice((paginaAtual - 1) * itensPorPagina, paginaAtual * itensPorPagina);
+  // espera a pessoa parar de digitar antes de consultar o back
+  useEffect(() => {
+    const t = setTimeout(() => setBuscaAplicada(busca.trim()), 300);
+    return () => clearTimeout(t);
+  }, [busca]);
 
   useEffect(() => {
-    if (paginaAtual > totalPaginas) setPaginaAtual(totalPaginas);
-  }, [totalPaginas, paginaAtual]);
+    let atual = true; // resposta de uma busca antiga não sobrescreve a nova
+    setCarregando(true);
+    setErroTela("");
+    listarEntregas({ pagina: paginaAtual, quantidade: ITENS_POR_PAGINA, busca: buscaAplicada })
+      .then((resp) => {
+        if (!atual) return;
+        setEntregasVisiveis((resp?.entregas ?? []).map(normalizarEntrega));
+        setTotalPaginas(Math.max(1, resp?.pagina_final ?? 1));
+        // itens e tipos só vêm na 1ª página (o back não soma o histórico a cada página)
+        setEstatisticasTela((ant) => resp?.pagina === 1
+          ? { totalEntregas: resp.total ?? 0, totalItens: resp.total_itens ?? 0, totalTipos: resp.total_tipos ?? 0 }
+          : { ...ant, totalEntregas: resp?.total ?? 0 });
+      })
+      .catch((erro) => {
+        if (!atual) return;
+        console.error("Erro ao carregar dados:", erro);
+        setErroTela("Não foi possível carregar os dados. Verifique a conexão.");
+      })
+      .finally(() => atual && setCarregando(false));
+    return () => { atual = false; };
+  }, [paginaAtual, buscaAplicada, recarregar]);
 
-  const finalizarSalvamento = async () => {
-    await carregarDados(); 
-    setPaginaAtual(1);     
-    setModalAberto(false); 
+  const setBusca = (valor) => {
+    setBuscaDigitada(valor);
+    setPaginaAtual(1);
+  };
+
+  const finalizarSalvamento = () => {
+    setPaginaAtual(1);
+    setRecarregar((n) => n + 1);
+    setModalAberto(false);
   };
 
   return {
-    busca, setBusca, dataInicio, setDataInicio, dataFim, setDataFim,
-    paginaAtual, setPaginaAtual, carregando, erroTela, 
-    entregasVisiveis, totalPaginas, 
+    busca, setBusca,
+    paginaAtual, setPaginaAtual, carregando, erroTela,
+    entregasVisiveis, totalPaginas,
     podeVisualizar, podeCadastrar,
     estatisticasTela,
     modalAberto, setModalAberto,

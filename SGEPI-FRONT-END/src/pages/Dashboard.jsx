@@ -15,8 +15,6 @@ function Dashboard({ usuarioLogado }) {
   const dadosResumo = useDashboardResumo();
   const {
     epis,
-    entradas,
-    funcionarios,
     carregandoResumo,
     resumo,
     carregarResumo,
@@ -88,7 +86,7 @@ function Dashboard({ usuarioLogado }) {
   const indicadores = cards.filter((c) => c.grupo === "indicador");
   const resumoLinhas = [
     ["EPIs cadastrados", epis.length],
-    ["Entradas registradas", entradas.length],
+    ["Entradas registradas", resumo.entradasRegistradas],
     ["Devoluções hoje", resumo.devolucoesHoje],
   ];
   const botao = "inline-flex items-center gap-2 h-10 px-4 rounded-md text-sm font-semibold transition-colors";
@@ -205,8 +203,6 @@ function Dashboard({ usuarioLogado }) {
         modalAberto={modalAberto}
         fecharModal={fecharModal}
         aoSalvar={aoSalvar}
-        epis={epis}
-        funcionarios={funcionarios}
       />
     </>
   );

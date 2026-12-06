@@ -40,6 +40,9 @@ func (p *ConexaoDbPostgres) Conn(configEnv *VariaveisDeAmbiente) (*pgxpool.Pool,
 
 		return nil, fmt.Errorf("erro ao configurar pool de banco de dados: %v", err)
 	}
+	// O padrão do pgx é o nº de CPUs (mínimo 4): num container pequeno do Railway isso vira 4 e
+	// os requests enfileiram esperando conexão (ver carga/). 20 cabe folgado no max_connections=100.
+	config.MaxConns = 20
 
 	pool, err := pgxpool.NewWithConfig(context.Background(), config)
 	if err != nil {

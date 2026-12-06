@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { toast } from "react-toastify";
 import { Truck, PackageSearch } from "lucide-react";
 import { api } from "../../services/api";
+import { listar } from "../../services/listas";
 import ImportarPlanilha from "../../components/ImportarPlanilha";
 import Campo, { inputClass } from "../../components/Campo";
 import { CartaoFormulario, BotoesFormulario, CartaoLista, AcoesLinha, AcoesCartao, Rotulo } from "../../components/Cadastro";
@@ -40,8 +41,7 @@ export default function AbaFornecedores() {
 
   const carregar = async () => {
     try {
-      const resposta = await api.get("/fornecedores");
-      setFornecedores(resposta.fornecedores ?? []);
+      setFornecedores(await listar("/fornecedores"));
     } catch {
       // o api.js já mostrou o erro
     }

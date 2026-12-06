@@ -118,15 +118,8 @@ WHERE fn.id = $1
   AND fn.tenant_id = $2 -- SEGURANÇA
   AND fn.ativo = TRUE;
 
--- name: BuscaFuncionarioDashbord :many
-SELECT id, nome, matricula, cpf, id_unidade
-FROM funcionario
-WHERE tenant_id = sqlc.arg('tenant_id') 
-  AND ativo = TRUE 
-  AND (sqlc.narg('id_unidade')::int IS NULL OR id_unidade = sqlc.narg('id_unidade')::int) 
-  order by nome asc;
-
 -- name: BuscaFuncionarioCompleto :many
+-- Tela de funcionários: uma página, com os totais de movimentação no lugar do histórico inteiro.
 SELECT
     fn.id, 
     fn.nome, 
@@ -137,12 +130,52 @@ SELECT
     fn.IdDepartamento, 
     d.nome as departamento_nome,
     fn.id_unidade,
-    u.nome as unidade_nome
+    u.nome as unidade_nome,
+    (SELECT COUNT(*) FROM entrega_epi ee
+      WHERE ee.idfuncionario = fn.id AND ee.tenant_id = fn.tenant_id AND ee.ativo = TRUE)::int AS total_entregas,
+    (SELECT MAX(ee.data_entrega) FROM entrega_epi ee
+      WHERE ee.idfuncionario = fn.id AND ee.tenant_id = fn.tenant_id AND ee.ativo = TRUE)::date AS ultima_entrega,
+    (SELECT COUNT(*) FROM devolucao dv
+      WHERE dv.idfuncionario = fn.id AND dv.tenant_id = fn.tenant_id AND dv.ativo = TRUE)::int AS total_devolucoes
 FROM funcionario fn
 INNER JOIN departamento d ON fn.IdDepartamento = d.id
 INNER JOIN funcao f ON fn.IdFuncao = f.id
 INNER JOIN unidade u ON u.id = fn.id_unidade AND u.tenant_id = fn.tenant_id
-WHERE fn.tenant_id = sqlc.arg('tenant_id') 
+WHERE fn.tenant_id = sqlc.arg('tenant_id')
+  AND fn.ativo = TRUE
+  AND (sqlc.narg('id_unidade')::int IS NULL OR fn.id_unidade = sqlc.narg('id_unidade')::int)
+  AND (sqlc.narg('busca')::text IS NULL
+      OR fn.nome ILIKE '%' || sqlc.narg('busca') || '%'
+      OR fn.matricula::text LIKE '%' || sqlc.narg('busca') || '%'
+      OR f.nome ILIKE '%' || sqlc.narg('busca') || '%'
+      OR d.nome ILIKE '%' || sqlc.narg('busca') || '%'
+      -- CPF é gravado só com dígitos: "123.456" acha "123456..."
+      OR (regexp_replace(sqlc.narg('busca'), '\D', '', 'g') <> ''
+          AND fn.cpf LIKE '%' || regexp_replace(sqlc.narg('busca'), '\D', '', 'g') || '%'))
+ORDER BY fn.nome, fn.id
+LIMIT sqlc.arg('limite') OFFSET sqlc.arg('pular');
+
+-- name: ResumoFuncionarios :one
+-- total: o que a busca acha (para as páginas). Os cards contam todos da unidade, sem a busca.
+SELECT
+    COUNT(*) FILTER (WHERE (sqlc.narg('busca')::text IS NULL
+      OR fn.nome ILIKE '%' || sqlc.narg('busca') || '%'
+      OR fn.matricula::text LIKE '%' || sqlc.narg('busca') || '%'
+      OR f.nome ILIKE '%' || sqlc.narg('busca') || '%'
+      OR d.nome ILIKE '%' || sqlc.narg('busca') || '%'
+      -- CPF é gravado só com dígitos: "123.456" acha "123456..."
+      OR (regexp_replace(sqlc.narg('busca'), '\D', '', 'g') <> ''
+          AND fn.cpf LIKE '%' || regexp_replace(sqlc.narg('busca'), '\D', '', 'g') || '%')))::bigint AS total,
+    COUNT(*)::bigint AS total_geral,
+    COUNT(DISTINCT fn.IdDepartamento)::bigint AS departamentos_ativos,
+    COUNT(*) FILTER (WHERE
+        EXISTS (SELECT 1 FROM entrega_epi ee WHERE ee.idfuncionario = fn.id AND ee.tenant_id = fn.tenant_id AND ee.ativo = TRUE)
+        OR EXISTS (SELECT 1 FROM devolucao dv WHERE dv.idfuncionario = fn.id AND dv.tenant_id = fn.tenant_id AND dv.ativo = TRUE)
+    )::bigint AS com_movimentacao
+FROM funcionario fn
+INNER JOIN departamento d ON fn.IdDepartamento = d.id
+INNER JOIN funcao f ON fn.IdFuncao = f.id
+WHERE fn.tenant_id = sqlc.arg('tenant_id')
   AND fn.ativo = TRUE
   AND (sqlc.narg('id_unidade')::int IS NULL OR fn.id_unidade = sqlc.narg('id_unidade')::int);
 

@@ -1,128 +1,51 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { carregarDadosFuncionarios } from "../services/funcionarioService";
 
 const ITENS_POR_PAGINA = 6;
 
+// Busca e página vão para o back (/funcionario-estoque paginado): a tela não baixa mais
+// todos os funcionários com o histórico de entregas.
 export function useFuncionarios() {
-  const [funcionarios, setFuncionarios] = useState([]);
-  const [departamentos, setDepartamentos] = useState([]);
-  const [funcoes, setFuncoes] = useState([]);
-  const [busca, setBusca] = useState("");
+  const [funcionariosVisiveis, setFuncionariosVisiveis] = useState([]);
+  const [resumo, setResumo] = useState({ totalFuncionarios: 0, departamentosAtivos: 0, comMovimentacao: 0 });
+  const [totalPaginas, setTotalPaginas] = useState(1);
+  const [busca, setBuscaDigitada] = useState("");
+  const [buscaAplicada, setBuscaAplicada] = useState("");
   const [paginaAtual, setPaginaAtual] = useState(1);
   const [carregando, setCarregando] = useState(true);
   const [erroTela, setErroTela] = useState("");
 
   const [funcionarioDetalhe, setFuncionarioDetalhe] = useState(null);
 
+  // espera a pessoa parar de digitar antes de consultar o back
   useEffect(() => {
-    async function carregar() {
-      setCarregando(true);
-      setErroTela("");
-
-      try {
-        const dados = await carregarDadosFuncionarios();
-        setFuncionarios(dados.funcionarios || []);
-        setDepartamentos(dados.departamentos || []);
-        setFuncoes(dados.funcoes || []);
-      } catch (erro) {
-        setErroTela(
-          erro?.message || "Não foi possível carregar a tela de funcionários."
-        );
-        setFuncionarios([]);
-        setDepartamentos([]);
-        setFuncoes([]);
-      } finally {
-        setCarregando(false);
-      }
-    }
-
-    carregar();
-  }, []);
-
-  const funcionariosFiltrados = useMemo(() => {
-    const termo = busca.toLowerCase().trim();
-
-    const listaOrdenada = [...funcionarios].sort((a, b) =>
-      (a.nome || "").localeCompare(b.nome || "")
-    );
-
-    if (!termo) {
-      return listaOrdenada;
-    }
-
-    return listaOrdenada.filter((funcionario) => {
-      // Limpa pontuações tanto da busca quanto do CPF do banco para uma comparação infalível
-      const cpfLimpoBanco = String(funcionario.cpf || "").replace(/\D/g, "");
-      const termoLimpo = termo.replace(/\D/g, "");
-
-      return (
-        (funcionario.nome || "").toLowerCase().includes(termo) ||
-        String(funcionario.matricula || "").toLowerCase().includes(termo) ||
-        String(funcionario.cpf || "").toLowerCase().includes(termo) ||
-        (termoLimpo.length > 0 && cpfLimpoBanco.includes(termoLimpo)) ||
-        (funcionario.departamentoNome || "").toLowerCase().includes(termo) ||
-        (funcionario.funcaoNome || "").toLowerCase().includes(termo)
-      );
-    });
-  }, [funcionarios, busca]);
-
-  const totalPaginas = Math.max(
-    1,
-    Math.ceil(funcionariosFiltrados.length / ITENS_POR_PAGINA)
-  );
+    const t = setTimeout(() => setBuscaAplicada(busca.trim()), 300);
+    return () => clearTimeout(t);
+  }, [busca]);
 
   useEffect(() => {
-    if (paginaAtual > totalPaginas) {
-      setPaginaAtual(totalPaginas);
-    }
-  }, [paginaAtual, totalPaginas]);
-
-  const funcionariosVisiveis = useMemo(() => {
-    const indiceFinal = paginaAtual * ITENS_POR_PAGINA;
-    const indiceInicial = indiceFinal - ITENS_POR_PAGINA;
-
-    return funcionariosFiltrados.slice(indiceInicial, indiceFinal);
-  }, [funcionariosFiltrados, paginaAtual]);
-
-  const resumo = useMemo(() => {
-    const totalFuncionarios = funcionarios.length;
-
-    const departamentosAtivos = new Set(
-      funcionarios
-        .map((item) => item.departamentoNome)
-        .filter((item) => item && item !== "Sem departamento") 
-    ).size;
-
-    const comMovimentacao = funcionarios.filter(
-      (item) => item.totalEntregas > 0 || item.totalDevolucoes > 0
-    ).length;
-
-    return {
-      totalFuncionarios,
-      departamentosAtivos,
-      comMovimentacao,
-    };
-  }, [funcionarios]);
+    let atual = true; // resposta de uma busca antiga não sobrescreve a nova
+    setCarregando(true);
+    setErroTela("");
+    carregarDadosFuncionarios({ pagina: paginaAtual, quantidade: ITENS_POR_PAGINA, busca: buscaAplicada })
+      .then((dados) => {
+        if (!atual) return;
+        setFuncionariosVisiveis(dados.funcionarios);
+        setTotalPaginas(dados.totalPaginas);
+        setResumo(dados.resumo);
+      })
+      .catch(() => {
+        if (!atual) return;
+        setErroTela("Não foi possível carregar a tela de funcionários.");
+        setFuncionariosVisiveis([]);
+      })
+      .finally(() => atual && setCarregando(false));
+    return () => { atual = false; };
+  }, [paginaAtual, buscaAplicada]);
 
   function atualizarBusca(valor) {
-    setBusca(valor);
+    setBuscaDigitada(valor);
     setPaginaAtual(1);
-  }
-
-  function abrirDetalhes(funcionario) {
-    setFuncionarioDetalhe(funcionario);
-  }
-
-  function fecharDetalhes() {
-    setFuncionarioDetalhe(null);
-  }
-
-  function irParaPaginaAnterior() {
-    setPaginaAtual((prev) => Math.max(prev - 1, 1));
-  }
-
-  function irParaProximaPagina() {
-    setPaginaAtual((prev) => Math.min(prev + 1, totalPaginas));
   }
 
   return {
@@ -131,18 +54,10 @@ export function useFuncionarios() {
     paginaAtual,
     setPaginaAtual,
     totalPaginas,
-    irParaPaginaAnterior,
-    irParaProximaPagina,
     carregando,
     erroTela,
     funcionarioDetalhe,
     setFuncionarioDetalhe,
-    abrirDetalhes,
-    fecharDetalhes,
-    funcionarios,
-    departamentos,
-    funcoes,
-    funcionariosFiltrados,
     funcionariosVisiveis,
     resumo,
   };
