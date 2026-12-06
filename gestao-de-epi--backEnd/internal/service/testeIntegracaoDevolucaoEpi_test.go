@@ -3,7 +3,6 @@ package service
 import (
 	"context"
 	"testing"
-	"time"
 
 	"github.com/davi-fernandesx/sistema-de-gestao-de-epi/configs"
 	"github.com/davi-fernandesx/sistema-de-gestao-de-epi/database/repository"
@@ -61,7 +60,7 @@ func setupBaseDevolucao(t *testing.T, quantidadeEntregue int32) baseDevolucao {
 	err := entregaServ.Salvar(context.Background(), model.EntregaParaInserir{
 		ID_funcionario:     int32(idfuncionario),
 		Id_user:            int32(iduser),
-		Data_entrega:       *configs.NewDataBrPtr(time.Now()),
+		Data_entrega:       *configs.NewDataBrPtr(hojeSP()),
 		Assinatura_Digital: "assinatura-base",
 		Itens: []model.ItemParaInserir{
 			{ID_epi: int32(idepi), ID_tamanho: int32(idtam), Quantidade: quantidadeEntregue},
@@ -108,7 +107,7 @@ func TestDevolucao(t *testing.T) {
 			IdEpi:               int(base.idepi),
 			IdMotivo:            int(idMotivo),
 			IdTamanho:           int(base.idtam),
-			DataDevolucao:       *configs.NewDataBrPtr(time.Now()),
+			DataDevolucao:       *configs.NewDataBrPtr(hojeSP()),
 			QuantidadeADevolver: 4,
 			Iduser:              int(base.iduser),
 			AssinaturaDigital:   "assinatura-devolucao",
@@ -132,7 +131,7 @@ func TestDevolucao(t *testing.T) {
 			IdEpi:               int(base.idepi),
 			IdMotivo:            int(idMotivo),
 			IdTamanho:           int(base.idtam),
-			DataDevolucao:       *configs.NewDataBrPtr(time.Now()),
+			DataDevolucao:       *configs.NewDataBrPtr(hojeSP()),
 			QuantidadeADevolver: 5,
 			Iduser:              int(base.iduser),
 			AssinaturaDigital:   "assinatura-devolucao",
@@ -156,7 +155,7 @@ func TestDevolucao(t *testing.T) {
 			IdEpi:               int(base.idepi),
 			IdMotivo:            int(idMotivo),
 			IdTamanho:           int(base.idtam),
-			DataDevolucao:       *configs.NewDataBrPtr(time.Now()),
+			DataDevolucao:       *configs.NewDataBrPtr(hojeSP()),
 			QuantidadeADevolver: 10, // so tem 5
 			Iduser:              int(base.iduser),
 			AssinaturaDigital:   "assinatura-devolucao",
@@ -186,7 +185,7 @@ func TestDevolucao(t *testing.T) {
 				IdEpi:               int(base.idepi),
 				IdMotivo:            int(idMotivo),
 				IdTamanho:           int(base.idtam),
-				DataDevolucao:       *configs.NewDataBrPtr(time.Now()),
+				DataDevolucao:       *configs.NewDataBrPtr(hojeSP()),
 				QuantidadeADevolver: qtd,
 				Iduser:              int(base.iduser),
 				AssinaturaDigital:   "assinatura-devolucao",
@@ -236,7 +235,7 @@ func TestDevolucao(t *testing.T) {
 			IdEpi:               int(base.idepi),
 			IdMotivo:            int(idMotivo),
 			IdTamanho:           int(base.idtam),
-			DataDevolucao:       *configs.NewDataBrPtr(time.Now()),
+			DataDevolucao:       *configs.NewDataBrPtr(hojeSP()),
 			QuantidadeADevolver: 10, // devolve tudo que tinha
 			Iduser:              int(base.iduser),
 			Troca:               true,
@@ -265,7 +264,7 @@ func TestDevolucao(t *testing.T) {
 			IdEpi:               int(base.idepi),
 			IdMotivo:            int(idMotivo),
 			IdTamanho:           int(base.idtam),
-			DataDevolucao:       *configs.NewDataBrPtr(time.Now()),
+			DataDevolucao:       *configs.NewDataBrPtr(hojeSP()),
 			QuantidadeADevolver: 5,
 			Iduser:              int(base.iduser),
 			Troca:               true,
@@ -300,7 +299,7 @@ func TestDevolucao(t *testing.T) {
 			IdEpi:               int(base.idepi),
 			IdMotivo:            int(idMotivo),
 			IdTamanho:           int(base.idtam),
-			DataDevolucao:       *configs.NewDataBrPtr(time.Now()),
+			DataDevolucao:       *configs.NewDataBrPtr(hojeSP()),
 			QuantidadeADevolver: 10,
 			Iduser:              int(base.iduser),
 			Troca:               true,
@@ -341,7 +340,7 @@ func TestDevolucao(t *testing.T) {
 			IdEpi:               int(base.idepi),
 			IdMotivo:            int(idMotivo),
 			IdTamanho:           int(base.idtam),
-			DataDevolucao:       *configs.NewDataBrPtr(time.Now()),
+			DataDevolucao:       *configs.NewDataBrPtr(hojeSP()),
 			QuantidadeADevolver: 5,
 			Iduser:              int(base.iduser),
 			AssinaturaDigital:   "assinatura-devolucao",
@@ -353,7 +352,7 @@ func TestDevolucao(t *testing.T) {
 		err = base.entregaServ.Salvar(ctx, model.EntregaParaInserir{
 			ID_funcionario:     int32(base.idfuncionario),
 			Id_user:            int32(base.iduser),
-			Data_entrega:       *configs.NewDataBrPtr(time.Now()),
+			Data_entrega:       *configs.NewDataBrPtr(hojeSP()),
 			Assinatura_Digital: "assinatura",
 			Itens:              []model.ItemParaInserir{{ID_epi: int32(base.idepi), ID_tamanho: int32(base.idtam), Quantidade: 100}},
 		}, int32(base.empresa), "token-entrega-esvazia")
@@ -385,7 +384,7 @@ func TestDevolucao(t *testing.T) {
 			IdEpi:               int(base.idepi),
 			IdMotivo:            int(idMotivo),
 			IdTamanho:           int(base.idtam),
-			DataDevolucao:       *configs.NewDataBrPtr(time.Now()),
+			DataDevolucao:       *configs.NewDataBrPtr(hojeSP()),
 			QuantidadeADevolver: 3,
 			Iduser:              int(base.iduser),
 			AssinaturaDigital:   "assinatura-sem-observacao",
@@ -415,7 +414,7 @@ func TestDevolucao(t *testing.T) {
 			IdEpi:               int(base.idepi),
 			IdMotivo:            int(idMotivo),
 			IdTamanho:           int(base.idtam),
-			DataDevolucao:       *configs.NewDataBrPtr(time.Now()),
+			DataDevolucao:       *configs.NewDataBrPtr(hojeSP()),
 			QuantidadeADevolver: 2,
 			Iduser:              int(base.iduser),
 			AssinaturaDigital:   "assinatura-com-observacao",

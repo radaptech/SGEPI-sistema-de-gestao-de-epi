@@ -120,7 +120,7 @@ func TestTransferencia(t *testing.T) {
 
 		require.NoError(t, c.devolucoes.SalvarDevolucao(c.ctx, model.DevolucaoInserir{
 			IdFuncionario: int(c.funcionario), IdEpi: int(c.epi), IdMotivo: int(c.motivoVoltaAoEstoque), IdTamanho: int(c.tam),
-			DataDevolucao: *configs.NewDataBrPtr(time.Now()), QuantidadeADevolver: 3, Iduser: int(c.user),
+			DataDevolucao: *configs.NewDataBrPtr(hojeSP()), QuantidadeADevolver: 3, Iduser: int(c.user),
 			AssinaturaDigital: "x", Observacao: new(string),
 		}, c.tenant, "token-devolve-na-nova"))
 		require.Equal(t, int32(3), c.saldo(t, c.loja2), "lote novo na Loja 2")

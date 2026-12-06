@@ -308,7 +308,7 @@ func CreateEntradaNfEpi(t *testing.T, db *pgxpool.Pool, tenantID, iduser int64, 
 		tenantID,
 		notaFiscal,
 		notaFiscalSerie,
-		time.Now(), // Data Entrada (Tipo Date no banco, Driver converte)
+		hojeSP(), // Data Entrada (Tipo Date no banco, Driver converte)
 		iduserCriacao,
 		idfornecedor,
 	).Scan(&id)
@@ -391,6 +391,10 @@ func CreateEntradaEpi1(t *testing.T, db *pgxpool.Pool, tenantid, idEpi, idTamanh
 	return id
 }
 
+// hojeSP: a data de hoje no Brasil (UTC-3, sem horário de verão), que é o "hoje" das queries.
+// time.Now() no CI (UTC) já é amanhã das 21h à meia-noite.
+func hojeSP() time.Time { return time.Now().In(time.FixedZone("BRT", -3*3600)) }
+
 func CreateEntregaEpi(t *testing.T, db *pgxpool.Pool, idFuncionario, idUserEntrega, tenantID int64) int64 {
 	var id int64
 	// Adicionado token_validacao e id_usuario_entrega
@@ -399,9 +403,11 @@ func CreateEntregaEpi(t *testing.T, db *pgxpool.Pool, idFuncionario, idUserEntre
 		tenant_id, 
 		IdFuncionario, data_entrega, assinatura, IdTroca, token_validacao, id_usuario_entrega
 	)
-	VALUES ($1, $2, $3, $4, $5, $6, $7)
+	VALUES ($1, $2, (now() AT TIME ZONE 'America/Sao_Paulo')::date, $3, $4, $5, $6)
 RETURNING id;
 	`
+	// data_entrega = "hoje" em São Paulo, como as queries calculam: time.Now() no CI (UTC) já é
+	// amanhã das 21h à meia-noite e a entrega some do dashboard
 	assinatura := randomString("AssinaturaBase64")
 	token := randomString("TokenValidacao")
 	idtroca := 1
@@ -409,7 +415,6 @@ RETURNING id;
 	err := db.QueryRow(context.Background(), query,
 		tenantID,
 		idFuncionario,
-		time.Now(),
 		assinatura,
 		idtroca,
 		token,

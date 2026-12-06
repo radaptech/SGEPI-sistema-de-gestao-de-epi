@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"testing"
-	"time"
 
 	"github.com/davi-fernandesx/sistema-de-gestao-de-epi/configs"
 	"github.com/davi-fernandesx/sistema-de-gestao-de-epi/database/repository"
@@ -44,7 +43,7 @@ func TestListagensPaginadasComFiltros(t *testing.T) {
 	exec(`UPDATE epi SET nome = 'Capacete X' WHERE id = $1`, capacete)
 	exec(`UPDATE epi SET nome = 'Luva Y' WHERE id = $1`, luva)
 
-	hoje := time.Now().Truncate(24 * time.Hour)
+	hoje := hojeSP()
 	entrega := func(func_, epi, lote int64, diasAtras int) int32 {
 		id := CreateEntregaEpi(t, db, func_, user, empresa)
 		CreateEpiEntregues(t, db, id, lote, epi, tamanho, empresa) // 10 unidades
