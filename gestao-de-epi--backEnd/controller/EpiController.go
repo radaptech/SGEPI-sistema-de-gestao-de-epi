@@ -72,6 +72,7 @@ func (e *EpiController) AdicionarEpi() gin.HandlerFunc {
 			IdTamanho:      input.IdTamanho,
 			IDProtecao:     input.IDProtecao,
 			AlertaMinimo:   input.AlertaMinimo,
+			VidaUtilDias:   input.VidaUtilDias,
 		}
 
 		tenantID64, ok := middleware.TenantID(ctx)
