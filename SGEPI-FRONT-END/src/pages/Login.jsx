@@ -57,7 +57,15 @@ function Login({ onLogin }) {
     <LayoutAcesso
       titulo="Entrar"
       subtitulo="Use o e-mail e a senha cadastrados pela sua empresa."
-      rodape="Não consegue entrar? Fale com o administrador do sistema na sua empresa."
+      rodape={
+        <>
+          Não consegue entrar? Fale com o administrador do sistema na sua empresa.
+          <span className="mt-3 flex gap-4">
+            <a href="https://radaptech.com.br/privacidade" target="_blank" rel="noopener noreferrer" className="hover:text-ink hover:underline">Privacidade</a>
+            <a href="https://radaptech.com.br/termos" target="_blank" rel="noopener noreferrer" className="hover:text-ink hover:underline">Termos de uso</a>
+          </span>
+        </>
+      }
     >
       {erro && <AvisoAcesso>{erro}</AvisoAcesso>}
 

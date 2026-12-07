@@ -13,13 +13,13 @@
 <meta property="og:url" content="{{.Canonical}}">
 <meta property="og:site_name" content="Consulta de CA · SGEPI">
 <link rel="icon" type="image/png" sizes="96x96" href="/ca/favicon.png">
-<link rel="stylesheet" href="/ca/estilo.css">
+<link rel="stylesheet" href="/ca/estilo.css?v=2">
 </head>
 <body>
 <header class="topo">
   <div class="faixa">
     <a class="marca" href="/ca">Consulta de CA <span>· SGEPI</span></a>
-    <a class="topo-link" href="{{linkSGEPI "topo"}}">Sistema de gestão de EPI</a>
+    <a class="topo-link" href="{{linkSGEPI "topo"}}">SGEPI: teste grátis por 14 dias</a>
   </div>
 </header>
 <main class="faixa">
@@ -40,3 +40,12 @@
 </footer>
 </body>
 </html>{{end}}
+
+{{/* botões do anúncio do SGEPI; o argumento é a utm_campaign do link para o site */}}
+{{define "acoes"}}
+  <div class="chamada-acoes">
+    <a class="botao" href="{{linkTeste}}" target="_blank" rel="noopener">Testar grátis por 14 dias</a>
+    <a class="chamada-link" href="{{linkSGEPI .}}">Ver como funciona</a>
+  </div>
+  <p class="chamada-nota">Sem cartão e sem compromisso. O acesso é liberado pelo WhatsApp.</p>
+{{end}}

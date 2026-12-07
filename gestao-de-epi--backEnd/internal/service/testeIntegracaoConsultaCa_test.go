@@ -50,6 +50,7 @@ func TestConsultaCaPublica(t *testing.T) {
 			`<link rel="canonical" href="https://ca.radaptech.com.br/ca/1001">`,
 			"LUVAS ALFA LTDA", "Proteção dos membros superiores", "O CA vale por mais de 2 anos.",
 			`href="/ca/1002"`, "utm_campaign=ca-1001",
+			"Testar grátis por 14 dias", "https://wa.me/5534998972788?text=",
 		} {
 			require.Contains(t, corpo, trecho)
 		}
@@ -63,7 +64,10 @@ func TestConsultaCaPublica(t *testing.T) {
 	})
 
 	t.Run("vencido pela data, cancelado pelo MTE e perto de vencer", func(t *testing.T) {
-		require.Contains(t, get("/ca/1003").Body.String(), "O CA venceu há 10 dias.")
+		vencido := get("/ca/1003").Body.String()
+		require.Contains(t, vencido, "O CA venceu há 10 dias.")
+		require.Contains(t, vencido, "Esse EPI ainda está no estoque", "anúncio fala do CA vencido")
+		require.NotContains(t, get("/ca/1001").Body.String(), "Esse EPI ainda está no estoque", "CA válido usa o anúncio geral")
 		require.Contains(t, get("/ca/1004").Body.String(), "O CA está cancelado no Ministério do Trabalho.")
 		require.Contains(t, get("/ca/1002").Body.String(), "O CA vence em 30 dias.")
 	})

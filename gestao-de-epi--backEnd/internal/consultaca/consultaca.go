@@ -33,6 +33,9 @@ const Base = "https://ca.radaptech.com.br"
 // para onde a chamada leva quem chega pela consulta (com UTM para medir no analytics do site)
 const urlSGEPI = "https://radaptech.com.br/sistema-epi?utm_source=consulta-ca&utm_medium=organico"
 
+// botão de teste grátis: abre o WhatsApp de vendas já dizendo que veio da consulta de CA
+var linkTeste = "https://wa.me/5534998972788?text=" + url.QueryEscape("Olá! Vi o SGEPI na consulta de CA e quero fazer o teste grátis de 14 dias. Pode liberar o acesso para a minha empresa?")
+
 // limite do Google por arquivo de sitemap é 50 mil URLs
 const porSitemap = 40000
 
@@ -52,6 +55,7 @@ var funcoes = template.FuncMap{
 	"data":      func(t time.Time) string { return t.Format("02/01/2006") },
 	"frase":     frase,
 	"linkSGEPI": func(ca string) string { return urlSGEPI + "&utm_campaign=ca-" + url.QueryEscape(ca) },
+	"linkTeste": func() string { return linkTeste },
 }
 
 // Consultas é o pedaço do *repository.Queries que a consulta usa

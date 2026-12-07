@@ -16,13 +16,18 @@
 </article>
 
 <aside class="chamada">
+  {{if eq .Situacao.Classe "erro"}}
+  <h2>Esse EPI ainda está no estoque da sua empresa?</h2>
+  <p>Entregar EPI com CA vencido, cancelado ou suspenso é infração da NR-6. O SGEPI bloqueia essa entrega antes que o equipamento chegue ao trabalhador.</p>
+  {{else}}
   <h2>Controle o CA de todos os EPIs da sua empresa, sem planilha</h2>
+  {{end}}
   <ul>
     <li>Aviso antes do CA vencer e bloqueio da entrega de EPI com CA vencido, cancelado ou suspenso.</li>
     <li>Entrega com assinatura do trabalhador no celular e ficha de EPI em PDF na hora.</li>
     <li>Estoque por lote e validade, pronto para a fiscalização e para a defesa trabalhista.</li>
   </ul>
-  <a class="botao" href="{{linkSGEPI .CA.Ca}}">Conhecer o SGEPI</a>
+  {{template "acoes" .CA.Ca}}
 </aside>
 
 <section class="texto">
