@@ -2,7 +2,7 @@
 SELECT id, nome_fantasia 
 FROM empresas 
 WHERE subdominio = $1 
-  AND status IN ('Ativa', 'Em teste');
+  AND (status = 'Ativa' OR (status = 'Em teste' AND vencimento >= CURRENT_DATE));
 
 -- name: CriarEmpresa :exec
 INSERT INTO empresas (
