@@ -15,6 +15,9 @@ import (
 const TenantIDHeaderKey = "tenantIdHeader"
 
 // TenantLookupFunc resolve um subdomínio pro ID do tenant (GetTenantBySubdomain, em rotasHttp.go).
+// ErrTesteVencido: lookup devolve quando a empresa está "Em teste" com o vencimento passado.
+var ErrTesteVencido = errors.New("teste grátis vencido")
+
 type TenantLookupFunc func(ctx context.Context, subdominio string) (id int64, err error)
 
 // Tenant lê X-Tenant-ID, rejeita vazio e os subdomínios reservados
@@ -42,6 +45,10 @@ func Tenant(lookup TenantLookupFunc, notFound error) gin.HandlerFunc {
 
 		id, err := lookup(c.Request.Context(), subdominio)
 		if err != nil {
+			if errors.Is(err, ErrTesteVencido) {
+				c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": "O teste grátis do SGEPI terminou. Para continuar usando, fale com a gente pelo WhatsApp (34) 99897-2788."})
+				return
+			}
 			if errors.Is(err, notFound) {
 				c.AbortWithStatusJSON(http.StatusNotFound, gin.H{"error": "Empresa não encontrada"})
 				return

@@ -1,5 +1,6 @@
 -- name: GetTenantBySubdomain :one
-SELECT id, nome_fantasia 
+SELECT id, nome_fantasia,
+       COALESCE(status = 'Em teste' AND vencimento < CURRENT_DATE, false)::bool AS teste_vencido
 FROM empresas 
 WHERE subdominio = $1 
   AND status IN ('Ativa', 'Em teste');

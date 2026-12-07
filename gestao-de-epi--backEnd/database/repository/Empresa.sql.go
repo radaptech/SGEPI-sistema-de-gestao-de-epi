@@ -337,7 +337,8 @@ func (q *Queries) EmpresasRecentes(ctx context.Context) ([]EmpresasRecentesRow, 
 }
 
 const getTenantBySubdomain = `-- name: GetTenantBySubdomain :one
-SELECT id, nome_fantasia 
+SELECT id, nome_fantasia,
+       COALESCE(status = 'Em teste' AND vencimento < CURRENT_DATE, false)::bool AS teste_vencido
 FROM empresas 
 WHERE subdominio = $1 
   AND status IN ('Ativa', 'Em teste')
@@ -346,12 +347,13 @@ WHERE subdominio = $1
 type GetTenantBySubdomainRow struct {
 	ID           int32
 	NomeFantasia string
+	TesteVencido bool
 }
 
 func (q *Queries) GetTenantBySubdomain(ctx context.Context, subdominio string) (GetTenantBySubdomainRow, error) {
 	row := q.db.QueryRow(ctx, getTenantBySubdomain, subdominio)
 	var i GetTenantBySubdomainRow
-	err := row.Scan(&i.ID, &i.NomeFantasia)
+	err := row.Scan(&i.ID, &i.NomeFantasia, &i.TesteVencido)
 	return i, err
 }
 
