@@ -110,6 +110,9 @@ func ConfigurarRotas(r *gin.Engine, c *Container, db *pgxpool.Pool) {
 	authSessao := middleware.Sessao(queries)
 	tenant := middleware.Tenant(func(ctx context.Context, subdominio string) (int64, error) {
 		empresa, err := queries.GetTenantBySubdomain(ctx, subdominio)
+		if err == nil && empresa.TesteVencido {
+			err = middleware.ErrTesteVencido
+		}
 		return int64(empresa.ID), err
 	}, pgx.ErrNoRows)
 

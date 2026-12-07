@@ -91,6 +91,25 @@ func TestTenantLookupNotFound(t *testing.T) {
 	}
 }
 
+func TestTenantTesteVencido(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	lookup := func(ctx context.Context, sub string) (int64, error) { return 7, ErrTesteVencido }
+
+	r := gin.New()
+	r.Use(Tenant(lookup, errNaoAchou))
+	r.GET("/", func(c *gin.Context) { c.Status(200) })
+
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req.Header.Set("X-Tenant-ID", "acme")
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+
+	if w.Code != http.StatusForbidden || !strings.Contains(w.Body.String(), "teste grátis") {
+		t.Fatalf("status = %d corpo = %s, esperado 403 com aviso de teste grátis", w.Code, w.Body.String())
+	}
+}
+
 // O erro real (que pode conter nome de driver, coluna, etc.) nunca pode
 // vazar no corpo -- só vai pro log do servidor.
 func TestTenantLookupErroGenericoNaoVaza(t *testing.T) {

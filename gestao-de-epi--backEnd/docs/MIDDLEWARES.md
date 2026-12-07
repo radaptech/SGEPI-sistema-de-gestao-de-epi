@@ -68,8 +68,8 @@ não ID numérico):
 
 1. Lê e valida que o header não está vazio → `400` se ausente.
 2. Rejeita `www` e `api` como subdomínio (reservados) → `403`.
-3. `queries.GetTenantBySubdomain(ctx, subdominio)` → `404` se a empresa não existir, `500` em outro
-   erro de banco.
+3. `queries.GetTenantBySubdomain(ctx, subdominio)` → `404` se a empresa não existir, `403` se for
+   "Em teste" com o vencimento passado (aviso de teste grátis encerrado), `500` em outro erro de banco.
 4. `c.Set("tenantId", empresa.ID)`.
 
 Helper de leitura para os controllers: `middleware.GetTenantID(c) (int32, bool)`.
