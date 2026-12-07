@@ -59,6 +59,10 @@ h2 { font-size: 1.35rem; margin: 0 0 .75rem; }
 .chamada ul { margin: 0 0 1.25rem; padding-left: 1.2rem; }
 .chamada li { margin-bottom: .35rem; }
 .chamada p { margin: 0 0 1.25rem; }
+.chamada-acoes { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.5rem; }
+.chamada-link { color: #8fb4ff; font-weight: 600; }
+.chamada-link:hover { color: var(--papel); }
+.chamada .chamada-nota { margin: .9rem 0 0; font-size: .88rem; color: #9aa3ae; }
 
 .texto { margin: 2rem 0; }
 .texto p { color: #2b3138; max-width: 42rem; }
@@ -82,5 +86,6 @@ h2 { font-size: 1.35rem; margin: 0 0 .75rem; }
 
 @media (max-width: 34rem) {
   .busca-linha { flex-direction: column; }
+  .busca input { flex: none; }
   .lista li { flex-direction: column; gap: .2rem; }
 }
