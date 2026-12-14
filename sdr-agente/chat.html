@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SGEPI · Chat de teste do SDR</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, sans-serif; background: #f2f2f0; color: #1d1d1b; }
+  main { max-width: 640px; margin: 0 auto; height: 100vh; display: flex; flex-direction: column; }
+  header { padding: 16px; border-bottom: 1px solid #d8d8d4; background: #fff; }
+  header h1 { font-size: 16px; margin: 0; }
+  header p { font-size: 13px; margin: 4px 0 0; color: #5c5c57; }
+  #mensagens { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+  .msg { max-width: 80%; padding: 8px 12px; border-radius: 8px; white-space: pre-wrap; line-height: 1.4; font-size: 15px; }
+  .lead { align-self: flex-end; background: #1f5e3b; color: #fff; }
+  .sdr { align-self: flex-start; background: #fff; border: 1px solid #d8d8d4; }
+  .aviso { align-self: center; font-size: 12px; color: #8a8a84; }
+  form { display: flex; gap: 8px; padding: 12px; background: #fff; border-top: 1px solid #d8d8d4; }
+  input { flex: 1; padding: 10px; font-size: 15px; border: 1px solid #c4c4bf; border-radius: 6px; }
+  button { padding: 10px 16px; font-size: 15px; border: 0; border-radius: 6px; background: #1f5e3b; color: #fff; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: default; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Chat de teste do SDR</h1>
+    <p>Faça o papel de um lead. <a href="#" id="nova">Nova conversa</a></p>
+  </header>
+  <div id="mensagens"></div>
+  <form id="form">
+    <input id="texto" autocomplete="off" placeholder="Escreva como se fosse o cliente..." maxlength="1000" required>
+    <button id="enviar">Enviar</button>
+  </form>
+</main>
+<script>
+  const lista = document.getElementById('mensagens');
+  const form = document.getElementById('form');
+  const campo = document.getElementById('texto');
+  const botao = document.getElementById('enviar');
+  let conversa = crypto.randomUUID();
+
+  function mostrar(texto, classe) {
+    const div = document.createElement('div');
+    div.className = 'msg ' + classe;
+    div.textContent = texto;
+    lista.appendChild(div);
+    lista.scrollTop = lista.scrollHeight;
+    return div;
+  }
+
+  document.getElementById('nova').addEventListener('click', (e) => {
+    e.preventDefault();
+    conversa = crypto.randomUUID();
+    lista.innerHTML = '';
+  });
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const texto = campo.value.trim();
+    if (!texto) return;
+    mostrar(texto, 'lead');
+    campo.value = '';
+    botao.disabled = true;
+    const digitando = mostrar('digitando...', 'aviso');
+    try {
+      const r = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ conversa_id: conversa, mensagem: texto }),
+      });
+      const dados = await r.json();
+      digitando.remove();
+      mostrar(dados.resposta || dados.erro || 'erro', dados.resposta ? 'sdr' : 'aviso');
+    } catch (err) {
+      digitando.remove();
+      mostrar('Sem conexão com o servidor.', 'aviso');
+    } finally {
+      botao.disabled = false;
+      campo.focus();
+    }
+  });
+</script>
+</body>
+</html>
