@@ -203,6 +203,10 @@ func (a *Agente) executarFerramenta(ctx context.Context, conversaID, canal strin
 		if err := json.Unmarshal(bruto, &l); err != nil {
 			return "entrada inválida: " + err.Error(), true
 		}
+		if l.Telefone == "" && canal == "whatsapp" {
+			// No WhatsApp a conversa é identificada pelo número de quem escreveu.
+			l.Telefone = strings.TrimPrefix(conversaID, "whatsapp:")
+		}
 		if strings.TrimSpace(l.Nome) == "" || (l.Telefone == "" && l.Email == "") {
 			return "faltou o nome e pelo menos um contato (telefone ou e-mail)", true
 		}

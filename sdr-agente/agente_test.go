@@ -122,6 +122,21 @@ func TestRegistrarLeadSemContatoVoltaErro(t *testing.T) {
 	}
 }
 
+func TestWhatsAppPreencheTelefone(t *testing.T) {
+	c := &clienteFalso{respostas: []string{
+		mensagem("tool_use", usoFerramenta("tu_1", "registrar_lead", `{"nome":"Carlos","nota":6,"resumo":"metalúrgica"}`)),
+		mensagem("end_turn", textoBloco("Anotado!")),
+	}}
+	d := &destinoMemoria{}
+	a := agenteDeTeste(c, d)
+	if _, err := a.Responder(context.Background(), "whatsapp:5511988881212", "whatsapp", "pode, carlos"); err != nil {
+		t.Fatal(err)
+	}
+	if ev := d.tirar(); len(ev) != 1 {
+		t.Fatalf("devia registrar com o telefone do WhatsApp: %v", ev)
+	}
+}
+
 func TestRecusaNaoEntraNoHistorico(t *testing.T) {
 	c := &clienteFalso{respostas: []string{mensagem("refusal")}}
 	a := agenteDeTeste(c, &destinoMemoria{})
