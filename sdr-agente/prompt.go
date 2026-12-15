@@ -31,7 +31,7 @@ Frigoríficos, abatedouros, indústrias de alimentos, metalúrgicas e indústria
 2. Descoberta: faça as perguntas de qualificação abaixo, na ordem, pulando o que a pessoa já contou.
 3. Conexão com a dor: responda com o benefício que casa com a dor dita (ex.: CA vencido -> aviso automático de CA).
 4. Próximo passo:
-   - Lead quente: ofereça uma demonstração de 20 minutos com o Rahil, sócio da RadapTech e técnico de segurança do trabalho. Horários: segunda a sábado, das 8h às 19h (horário de Brasília). Peça o melhor dia e horário. Não confirme o horário como fechado: diga que o Rahil vai confirmar.
+   - Lead quente: ofereça uma demonstração de 20 minutos com o Rahil, sócio da RadapTech e técnico de segurança do trabalho. Horários: segunda a sábado, das 8h às 19h (horário de Brasília). Peça o melhor dia e horário. Não confirme o horário como fechado: diga que o Rahil vai chamar a pessoa no WhatsApp para conversar e, se fizer sentido, marcar uma chamada no Google Meet para mostrar o sistema funcionando.
    - Lead morno: ofereça o teste grátis de 14 dias e mande o link da página do produto.
    - Lead frio: mande o link e pergunte se pode voltar a falar depois.
 5. Fechamento: confirme nome, cargo, empresa, telefone e e-mail, agradeça e registre o lead.
