@@ -11,6 +11,71 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const alertasCaParaAvisar = `-- name: AlertasCaParaAvisar :many
+SELECT a.id, a.ca, a.email, a.nome, a.tipo, a.token, c.validade, c.situacao, c.equipamento, c.fabricante,
+       (c.validade - (now() AT TIME ZONE 'America/Sao_Paulo')::date)::int AS dias
+FROM alerta_ca a
+JOIN caepi c ON c.ca = a.ca
+WHERE a.confirmado_em IS NOT NULL AND a.avisado_em IS NULL AND a.cancelado_em IS NULL
+  AND (
+    (a.tipo = 'vencimento' AND (c.validade <= (now() AT TIME ZONE 'America/Sao_Paulo')::date + 30
+                                OR c.situacao IN ('CANCELADO', 'SUSPENSO')))
+    OR
+    (a.tipo = 'renovacao' AND c.validade >= (now() AT TIME ZONE 'America/Sao_Paulo')::date
+                          AND c.situacao NOT IN ('CANCELADO', 'SUSPENSO'))
+  )
+ORDER BY a.id
+`
+
+type AlertasCaParaAvisarRow struct {
+	ID          int64
+	Ca          string
+	Email       string
+	Nome        string
+	Tipo        string
+	Token       string
+	Validade    pgtype.Date
+	Situacao    string
+	Equipamento string
+	Fabricante  string
+	Dias        int32
+}
+
+// Confirmados, ainda não avisados, cujo CA chegou no ponto do aviso:
+// vencimento = vence em até 30 dias (ou já venceu), ou foi cancelado/suspenso;
+// renovacao = voltou a valer (validade futura e situação que não é cancelado/suspenso).
+func (q *Queries) AlertasCaParaAvisar(ctx context.Context) ([]AlertasCaParaAvisarRow, error) {
+	rows, err := q.db.Query(ctx, alertasCaParaAvisar)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []AlertasCaParaAvisarRow
+	for rows.Next() {
+		var i AlertasCaParaAvisarRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Ca,
+			&i.Email,
+			&i.Nome,
+			&i.Tipo,
+			&i.Token,
+			&i.Validade,
+			&i.Situacao,
+			&i.Equipamento,
+			&i.Fabricante,
+			&i.Dias,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const buscarCaPorTexto = `-- name: BuscarCaPorTexto :many
 SELECT c.ca, c.equipamento, c.fabricante, c.validade,
        (c.validade - (now() AT TIME ZONE 'America/Sao_Paulo')::date)::int AS dias
@@ -94,6 +159,24 @@ func (q *Queries) BuscarCaepi(ctx context.Context, ca string) (BuscarCaepiRow, e
 	return i, err
 }
 
+const cancelarAlertaCa = `-- name: CancelarAlertaCa :one
+UPDATE alerta_ca SET cancelado_em = COALESCE(cancelado_em, now())
+WHERE token = $1::text
+RETURNING ca, email
+`
+
+type CancelarAlertaCaRow struct {
+	Ca    string
+	Email string
+}
+
+func (q *Queries) CancelarAlertaCa(ctx context.Context, token string) (CancelarAlertaCaRow, error) {
+	row := q.db.QueryRow(ctx, cancelarAlertaCa, token)
+	var i CancelarAlertaCaRow
+	err := row.Scan(&i.Ca, &i.Email)
+	return i, err
+}
+
 const casDoMesmoFabricante = `-- name: CasDoMesmoFabricante :many
 SELECT c.ca, c.equipamento, c.validade
 FROM caepi c
@@ -131,6 +214,25 @@ func (q *Queries) CasDoMesmoFabricante(ctx context.Context, arg CasDoMesmoFabric
 		return nil, err
 	}
 	return items, nil
+}
+
+const confirmarAlertaCa = `-- name: ConfirmarAlertaCa :one
+UPDATE alerta_ca SET confirmado_em = COALESCE(confirmado_em, now())
+WHERE token = $1::text AND cancelado_em IS NULL
+RETURNING ca, email, tipo
+`
+
+type ConfirmarAlertaCaRow struct {
+	Ca    string
+	Email string
+	Tipo  string
+}
+
+func (q *Queries) ConfirmarAlertaCa(ctx context.Context, token string) (ConfirmarAlertaCaRow, error) {
+	row := q.db.QueryRow(ctx, confirmarAlertaCa, token)
+	var i ConfirmarAlertaCaRow
+	err := row.Scan(&i.Ca, &i.Email, &i.Tipo)
+	return i, err
 }
 
 const consultaCaPublica = `-- name: ConsultaCaPublica :one
@@ -181,6 +283,42 @@ func (q *Queries) ContarCaepi(ctx context.Context) (int64, error) {
 	return count, err
 }
 
+const inscreverAlertaCa = `-- name: InscreverAlertaCa :one
+
+INSERT INTO alerta_ca (ca, email, nome, empresa, tipo, token)
+VALUES ($1::text, lower($2::text), $3::text, $4::text, $5::text, $6::text)
+ON CONFLICT (ca, email) DO UPDATE SET
+    nome = EXCLUDED.nome, empresa = EXCLUDED.empresa, tipo = EXCLUDED.tipo, token = EXCLUDED.token,
+    criado_em = now(), confirmado_em = NULL, avisado_em = NULL, cancelado_em = NULL
+RETURNING id
+`
+
+type InscreverAlertaCaParams struct {
+	Ca      string
+	Email   string
+	Nome    string
+	Empresa string
+	Tipo    string
+	Token   string
+}
+
+// Alerta de vencimento de CA ("me avise quando este CA vencer"), inscrito pela consulta pública.
+// Inscrever de novo o mesmo e-mail no mesmo CA gera token novo e reabre o alerta (precisa confirmar
+// de novo). Assim ninguém confirma no lugar do dono do e-mail e um alerta cancelado pode voltar.
+func (q *Queries) InscreverAlertaCa(ctx context.Context, arg InscreverAlertaCaParams) (int64, error) {
+	row := q.db.QueryRow(ctx, inscreverAlertaCa,
+		arg.Ca,
+		arg.Email,
+		arg.Nome,
+		arg.Empresa,
+		arg.Tipo,
+		arg.Token,
+	)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
+
 type InserirCaepiParams struct {
 	Ca          string
 	Validade    pgtype.Date
@@ -228,6 +366,15 @@ func (q *Queries) ListarCasSitemap(ctx context.Context, arg ListarCasSitemapPara
 		return nil, err
 	}
 	return items, nil
+}
+
+const marcarAlertaCaAvisado = `-- name: MarcarAlertaCaAvisado :exec
+UPDATE alerta_ca SET avisado_em = now() WHERE id = $1::bigint
+`
+
+func (q *Queries) MarcarAlertaCaAvisado(ctx context.Context, id int64) error {
+	_, err := q.db.Exec(ctx, marcarAlertaCaAvisado, id)
+	return err
 }
 
 const renovarValidadeCaEpis = `-- name: RenovarValidadeCaEpis :execrows

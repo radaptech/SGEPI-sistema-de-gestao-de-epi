@@ -65,11 +65,13 @@ type Consultas interface {
 	BuscarCaPorTexto(ctx context.Context, palavras []string) ([]repository.BuscarCaPorTextoRow, error)
 	ContarCaepi(ctx context.Context) (int64, error)
 	ListarCasSitemap(ctx context.Context, arg repository.ListarCasSitemapParams) ([]string, error)
+	Alertas
 }
 
 // Registrar põe as rotas no engine. A busca por texto tem rate limit (ILIKE na base inteira); as
 // páginas de CA não, porque são busca por chave e o robô do Google passa por milhares delas.
-func Registrar(r *gin.Engine, q Consultas) {
+// O Remetente manda os e-mails do "me avise quando este CA vencer" (ver alerta.go).
+func Registrar(r *gin.Engine, q Consultas, rem Remetente) {
 	r.GET("/ca/estilo.css", func(c *gin.Context) {
 		c.Header("Cache-Control", "public, max-age=86400")
 		c.Data(http.StatusOK, "text/css; charset=utf-8", estilo)
@@ -81,6 +83,7 @@ func Registrar(r *gin.Engine, q Consultas) {
 	r.GET("/ca", middleware.RateLimit(rate.Every(time.Second), 30), busca(q))
 	r.GET("/ca/sitemap.xml", indiceSitemap(q))
 	r.GET("/ca/:arquivo", pagina(q)) // /ca/12345 ou /ca/sitemap-1.xml (o gin não aceita os dois como rota)
+	registrarAlertas(r, q, rem)
 }
 
 // RedirecionarRaiz leva ca.radaptech.com.br/ para /ca (sem isso, a raiz mostraria a tela de login do sistema)
@@ -168,6 +171,8 @@ func pagina(q Consultas) gin.HandlerFunc {
 			"CA":        ca,
 			"Situacao":  situacao,
 			"Outros":    outros,
+			"Renovacao": situacao.Classe == "erro",
+			"DiasAviso": diasAntesDoAviso,
 		})
 	}
 }

@@ -1,0 +1,7 @@
+{{define "conteudo"}}
+<article class="etiqueta">
+  <h1>{{.Cabecalho}}</h1>
+  <p>{{.Mensagem}}</p>
+  {{with .Voltar}}<p><a href="{{.}}">Voltar para a consulta</a></p>{{end}}
+</article>
+{{end}}

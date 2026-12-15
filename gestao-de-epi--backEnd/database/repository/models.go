@@ -8,6 +8,20 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type AlertaCa struct {
+	ID           int64
+	Ca           string
+	Email        string
+	Nome         string
+	Empresa      string
+	Tipo         string
+	Token        string
+	CriadoEm     pgtype.Timestamptz
+	ConfirmadoEm pgtype.Timestamptz
+	AvisadoEm    pgtype.Timestamptz
+	CanceladoEm  pgtype.Timestamptz
+}
+
 type Caepi struct {
 	Ca          string
 	Validade    pgtype.Date
