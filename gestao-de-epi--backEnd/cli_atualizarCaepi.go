@@ -13,6 +13,7 @@ import (
 
 	"github.com/davi-fernandesx/sistema-de-gestao-de-epi/configs"
 	"github.com/davi-fernandesx/sistema-de-gestao-de-epi/database/repository"
+	"github.com/davi-fernandesx/sistema-de-gestao-de-epi/internal/consultaca"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jlaffaye/ftp"
 )
@@ -81,6 +82,15 @@ func ExecutarAtualizacaoCaepi(args []string) {
 	}
 
 	slog.Info("base CAEPI atualizada", "cas", len(cas), "epis_renovados", renovados)
+
+	// Com a base nova, manda os avisos do "me avise quando este CA vencer" que chegaram na hora.
+	// Falha aqui não desfaz a atualização: o que não foi avisado fica para a próxima rodada.
+	avisos, err := consultaca.EnviarAlertas(ctx, repository.New(db), consultaca.RemetenteResend{})
+	if err != nil {
+		slog.Error("caepi: enviar alertas de CA", "err", err, "enviados", avisos)
+		return
+	}
+	slog.Info("alertas de CA enviados", "enviados", avisos)
 }
 
 // baixarCaepi salva o .zip num arquivo temporário (o archive/zip precisa de acesso aleatório).

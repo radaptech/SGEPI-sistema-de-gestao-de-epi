@@ -121,7 +121,7 @@ func ConfigurarRotas(r *gin.Engine, c *Container, db *pgxpool.Pool) {
 
 	// Consulta de CA pública (ca.radaptech.com.br/ca), em HTML para o Google: ver internal/consultaca
 	r.Use(consultaca.RedirecionarRaiz())
-	consultaca.Registrar(r, queries)
+	consultaca.Registrar(r, queries, consultaca.RemetenteResend{})
 
 	r.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
 	// Na imagem única "/" é o front; só a API sozinha responde a mensagem de boas-vindas.

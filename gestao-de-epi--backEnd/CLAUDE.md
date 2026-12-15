@@ -281,6 +281,12 @@ O CA do EPI é comparado com a `caepi` só pelos dígitos e sem zero à esquerda
   em HTML montado no servidor (`html/template`, templates e CSS embutidos) para o Google indexar uma página por CA,
   com chamada para o SGEPI. O endereço oficial é `ca.radaptech.com.br` (canonical e sitemap); a mesma rota
   responde em qualquer subdomínio, e a raiz de `ca.` redireciona para `/ca`. O subdomínio `ca` é reservado.
+- **Aviso de vencimento de CA** (`internal/consultaca/alerta.go`, tabela `alerta_ca`, global e sem tenant): o
+  formulário da página do CA faz `POST /alerta-ca`, manda um e-mail de confirmação pelo Resend (dupla confirmação,
+  `GET /alerta-ca/confirmar?t=`) e todo e-mail traz `GET /alerta-ca/cancelar?t=`. Quem roda o aviso é o próprio
+  `./main atualizar-caepi`, logo depois de trocar a base: 30 dias antes de vencer ou se for cancelado/suspenso; para
+  CA que já estava vencido na inscrição, quando voltar a valer. Cada inscrição confirmada é um contato que aceitou
+  ouvir da RadapTech sobre o SGEPI.
 
 Nada no código agenda o comando. Em produção ele precisa de um cron no Railway, igual ao backup.
 

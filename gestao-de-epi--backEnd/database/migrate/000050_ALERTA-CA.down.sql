@@ -1,0 +1,1 @@
+DROP TABLE IF EXISTS alerta_ca;

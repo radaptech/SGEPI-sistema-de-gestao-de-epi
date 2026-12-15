@@ -30,6 +30,27 @@
   {{template "acoes" .CA.Ca}}
 </aside>
 
+<section class="alerta" id="aviso">
+  {{if .Renovacao}}
+  <h2>Quer saber quando o CA {{.CA.Ca}} voltar a valer?</h2>
+  <p>Deixe seu e-mail e avisamos quando o fabricante renovar este CA no Ministério do Trabalho.</p>
+  {{else}}
+  <h2>Me avise quando o CA {{.CA.Ca}} estiver para vencer</h2>
+  <p>Mandamos um e-mail {{.DiasAviso}} dias antes do vencimento, ou na hora se o CA for cancelado ou suspenso. Grátis.</p>
+  {{end}}
+  <form class="alerta-form" action="/alerta-ca" method="post">
+    <input type="hidden" name="ca" value="{{.CA.Ca}}">
+    <div class="alerta-campos">
+      <label>E-mail<input name="email" type="email" required maxlength="254" autocomplete="email" placeholder="voce@empresa.com.br"></label>
+      <label>Nome <span>(opcional)</span><input name="nome" maxlength="120" autocomplete="name"></label>
+      <label>Empresa <span>(opcional)</span><input name="empresa" maxlength="160" autocomplete="organization"></label>
+    </div>
+    <label class="alerta-site" aria-hidden="true">Site<input name="site" tabindex="-1" autocomplete="off"></label>
+    <label class="alerta-aceite"><input type="checkbox" name="aceite" value="1" required> Quero receber este aviso e aceito que a RadapTech fale comigo sobre o SGEPI. Posso cancelar quando quiser.</label>
+    <button type="submit">Quero o aviso</button>
+  </form>
+</section>
+
 <section class="texto">
   <h2>O que significa a validade do CA {{.CA.Ca}}</h2>
   <p>O Certificado de Aprovação é o registro do Ministério do Trabalho que autoriza a venda e o uso do EPI. A NR-6 obriga a empresa a fornecer ao trabalhador só EPI com CA, e a fiscalização e a Justiça do Trabalho pedem o comprovante de entrega com o número do CA de cada equipamento.</p>
